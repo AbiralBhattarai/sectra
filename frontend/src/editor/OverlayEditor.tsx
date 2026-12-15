@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../Icon";
 import { clamp, newOverlay, outputDuration, outputToSource, sourceToOutput } from "./edlOps";
 import { clock } from "./Preview";
 import { useEditor } from "./store";
@@ -23,30 +24,33 @@ export function OverlayEditor() {
 
   return (
     <div className="tab-body">
-      <button type="button" onClick={add}>
-        Add text at playhead
+      <button type="button" className="primary wide" onClick={add}>
+        <Icon name="plus" size={14} /> Add text at the playhead
       </button>
       {selected != null && edl.overlays[selected] && (
         <OverlayForm index={selected} overlay={edl.overlays[selected]} />
       )}
-      <ul className="overlay-list">
+      <ul className="item-list">
         {edl.overlays.map((overlay, index) => (
           <li key={index}>
             <button
               type="button"
-              className={`word${index === selected ? " selected" : ""}`}
+              className={index === selected ? "selected" : undefined}
               onClick={() => focus(index, overlay)}
             >
-              <span className="stage">
+              <span className="timecode">
                 {clock(overlay.start)}–{clock(overlay.end)}
-              </span>{" "}
-              {overlay.text}
+              </span>
+              <span className="item-text">{overlay.text}</span>
             </button>
           </li>
         ))}
       </ul>
       {edl.overlays.length === 0 && (
-        <p className="placeholder">Text overlays appear on top of the video, e.g. a hook line.</p>
+        <p className="empty-state">
+          <strong>No text yet</strong>
+          Put a hook line or a label over the video. Drag it on the preview to place it.
+        </p>
       )}
     </div>
   );
@@ -68,7 +72,20 @@ function OverlayForm({ index, overlay }: { index: number; overlay: Overlay }) {
     update({ [field]: Math.round(clamp(overlay[field] + delta, 0, total) * 10) / 10 });
 
   return (
-    <div className="word-form">
+    <div className="form-card">
+      <div className="form-card-head">
+        Selected text
+        <button
+          type="button"
+          className="danger small"
+          onClick={() => {
+            edit((e) => ({ ...e, overlays: e.overlays.filter((_, i) => i !== index) }));
+            selectOverlay(null);
+          }}
+        >
+          <Icon name="trash" size={13} /> Delete
+        </button>
+      </div>
       <input
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -87,23 +104,17 @@ function OverlayForm({ index, overlay }: { index: number; overlay: Overlay }) {
       </select>
       {(["start", "end"] as const).map((field) => (
         <div className="nudge" key={field}>
-          <span>{field}</span>
-          <button type="button" onClick={() => nudge(field, -0.1)}>−</button>
+          <span>{field === "start" ? "Start" : "End"}</span>
+          <button type="button" className="icon-button" aria-label={`${field} earlier`} onClick={() => nudge(field, -0.1)}>
+            <Icon name="minus" size={13} />
+          </button>
           <span className="timecode">{clock(overlay[field])}</span>
-          <button type="button" onClick={() => nudge(field, 0.1)}>+</button>
+          <button type="button" className="icon-button" aria-label={`${field} later`} onClick={() => nudge(field, 0.1)}>
+            <Icon name="plus" size={13} />
+          </button>
         </div>
       ))}
-      <p className="stage">Drag the text on the preview to move it.</p>
-      <button
-        type="button"
-        className="danger"
-        onClick={() => {
-          edit((e) => ({ ...e, overlays: e.overlays.filter((_, i) => i !== index) }));
-          selectOverlay(null);
-        }}
-      >
-        Delete text
-      </button>
+      <p className="hint">Drag the text on the preview to move it.</p>
     </div>
   );
 }

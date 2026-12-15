@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { mediaUrl } from "../api/client";
+import { Icon, Spinner } from "../Icon";
 import { CaptionOverlay } from "./CaptionOverlay";
 import { CharacterLayer } from "./CharacterLayer";
 import {
@@ -40,6 +41,8 @@ export function Preview() {
   // Streamer mode: the facecam box's own drag/zoom draft, committed the same way.
   const pipCanvasRef = useRef<HTMLCanvasElement>(null);
   const [draftCam, setDraftCam] = useState<Facecam | null>(null);
+  // What the <video> is doing: first load, buffering after a seek/stall, or failed.
+  const [media, setMediaState] = useState<"loading" | "ready" | "buffering" | "error">("loading");
   const camDrag = useRef<{ x: number; y: number; cam: Facecam } | null>(null);
 
   const aspect = ASPECTS[edl.aspect];
@@ -208,6 +211,13 @@ export function Preview() {
                 style={croppedVideoStyle(sourceWidth, sourceHeight, rect)}
                 preload="auto"
                 onLoadedMetadata={() => seek(edl.ranges[0].start)}
+                onLoadedData={() => setMediaState("ready")}
+                onWaiting={() => setMediaState((s) => (s === "loading" ? s : "buffering"))}
+                onSeeking={() => setMediaState((s) => (s === "loading" ? s : "buffering"))}
+                onSeeked={() => setMediaState((s) => (s === "buffering" ? "ready" : s))}
+                onCanPlay={() => setMediaState((s) => (s === "error" ? s : "ready"))}
+                onPlaying={() => setMediaState("ready")}
+                onError={() => setMediaState("error")}
                 onClick={togglePlay}
               />
             </div>
@@ -237,18 +247,26 @@ export function Preview() {
           <CharacterLayer />
           <CaptionOverlay />
           <OverlayLayer />
+          {media !== "ready" && <FrameStatus state={media} />}
         </div>
         <MusicPlayer />
       </div>
       <div className="transport">
-        <button type="button" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? "❚❚" : "▶"}
+        <button
+          type="button"
+          className="primary play-button"
+          onClick={togglePlay}
+          aria-label={playing ? "Pause" : "Play"}
+          title={playing ? "Pause (Space)" : "Play (Space)"}
+        >
+          <Icon name={playing ? "pause" : "play"} size={15} />
         </button>
         <span className="timecode">
-          {clock(sourceToOutput(playhead, edl.ranges))} / {clock(total)}
+          {clock(sourceToOutput(playhead, edl.ranges))}
+          <span className="total"> / {clock(total)}</span>
         </span>
-        <label className="zoom">
-          Zoom
+        <label className="slider" title="How tightly the frame crops the video (1× = as wide as it goes)">
+          Crop size
           <input
             type="range"
             min={1}
@@ -264,8 +282,8 @@ export function Preview() {
           />
         </label>
         {cam && (
-          <label className="zoom" title="Zoom of the facecam box">
-            Cam zoom
+          <label className="slider" title="How tightly the face cam box crops its window">
+            Face cam
             <input
               type="range"
               min={1}
@@ -283,8 +301,27 @@ export function Preview() {
   );
 }
 
-export function clock(seconds: number): string {
+function FrameStatus({ state }: { state: "loading" | "buffering" | "error" }) {
+  return (
+    <div className={`frame-status ${state}`} role="status" aria-live="polite">
+      <span className="pill">
+        {state === "error" ? (
+          <>
+            <Icon name="alert" size={13} /> The video file couldn't be played
+          </>
+        ) : (
+          <>
+            <Spinner size={13} /> {state === "loading" ? "Loading video…" : "Buffering…"}
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** m:ss.s (or m:ss.ss with `digits` = 2) on the clip's own timeline. */
+export function clock(seconds: number, digits = 1): string {
   const s = Math.max(0, seconds);
   const minutes = Math.floor(s / 60);
-  return `${minutes}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+  return `${minutes}:${(s % 60).toFixed(digits).padStart(3 + digits, "0")}`;
 }

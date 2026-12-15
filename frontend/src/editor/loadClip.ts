@@ -27,7 +27,20 @@ function videoAssets(videoId: string): Promise<EditorAssets> {
   return assets;
 }
 
-export async function loadClip(clipId: string, video: Video) {
-  const [clip, assets] = await Promise.all([getClip(clipId), videoAssets(video.id)]);
+export type LoadStep = "edit" | "media";
+
+/** Loads a clip and its video's transcript/waveform; `onDone` reports each part as it
+ * arrives, so the editor can say what it is still waiting for. */
+export async function loadClip(clipId: string, video: Video, onDone?: (step: LoadStep) => void) {
+  const [clip, assets] = await Promise.all([
+    getClip(clipId).then((loaded) => {
+      onDone?.("edit");
+      return loaded;
+    }),
+    videoAssets(video.id).then((loaded) => {
+      onDone?.("media");
+      return loaded;
+    }),
+  ]);
   return { clip, assets };
 }

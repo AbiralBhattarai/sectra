@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { Video } from "../api/types";
+import { Icon, Spinner } from "../Icon";
+import { Progress } from "../status";
 import { DEFAULT_FACECAM } from "./crop";
-import { deleteRange, splitAt } from "./edlOps";
-import { loadClip } from "./loadClip";
-import { Preview } from "./Preview";
+import { deleteRange, outputDuration, splitAt } from "./edlOps";
+import { loadClip, type LoadStep } from "./loadClip";
+import { clock, Preview } from "./Preview";
 import { SidePanel } from "./SidePanel";
 import { redo, undo, useEditor } from "./store";
-import type { AspectRatio } from "./types";
-import { useAutosave } from "./useAutosave";
+import type { AspectRatio, Edl } from "./types";
+import { retrySave, useAutosave } from "./useAutosave";
 import { useFaceTracking, withoutTracking } from "./useFaceTracking";
 
 interface Props {
@@ -16,29 +18,50 @@ interface Props {
   video: Video;
 }
 
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+
 export function Editor({ clipId, video }: Props) {
   const clip = useEditor((s) => s.clip);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Set<LoadStep>>(new Set());
+  const [attempt, setAttempt] = useState(0);
   useAutosave();
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    loadClip(clipId, video)
+    setDone(new Set());
+    loadClip(clipId, video, (step) => !cancelled && setDone((current) => new Set(current).add(step)))
       .then(({ clip, assets }) => !cancelled && useEditor.getState().open(clip, video, assets))
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
       useEditor.getState().close();
     };
-  }, [clipId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clipId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useShortcuts();
 
-  if (error) return <p className="error">Could not open clip: {error}</p>;
-  if (!clip || clip.id !== clipId) return <p className="placeholder">Loading clip…</p>;
+  if (error) {
+    return (
+      <div className="editor-empty">
+        <div className="empty-copy">
+          <h2>This clip didn't open</h2>
+          <p className="task-error">{error}</p>
+          <p>Check that the API is running, then try again.</p>
+          <div>
+            <button type="button" className="primary" onClick={() => setAttempt((n) => n + 1)}>
+              <Icon name="refresh" size={14} /> Try again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (!clip || clip.id !== clipId) return <EditorLoading done={done} />;
   return (
     <>
+      <EditorHead />
       <Toolbar />
       <div className="editor-body">
         <Preview />
@@ -48,97 +71,236 @@ export function Editor({ clipId, video }: Props) {
   );
 }
 
-function Toolbar() {
-  const clip = useEditor((s) => s.clip)!;
-  const edl = useEditor((s) => s.edl)!;
-  const selectedRange = useEditor((s) => s.selectedRange);
-  const saveState = useEditor((s) => s.saveState);
-  const saveError = useEditor((s) => s.saveError);
-  const canUndo = useStore(useEditor.temporal, (s) => s.pastStates.length > 0);
-  const canRedo = useStore(useEditor.temporal, (s) => s.futureStates.length > 0);
-  const { edit } = useEditor.getState();
-  const faces = useFaceTracking();
-
+/** While a clip opens: the editor's outline, and which parts are still on their way. */
+function EditorLoading({ done }: { done: Set<LoadStep> }) {
+  const steps: [LoadStep, string][] = [
+    ["edit", "The clip's edit"],
+    ["media", "Transcript, speech map and waveform"],
+  ];
   return (
-    <header className="toolbar">
-      <h2 className="clip-heading" title={clip.reason}>
-        {clip.title}
-      </h2>
-      <select
-        value={edl.aspect}
-        onChange={(event) => edit((e) => ({ ...e, aspect: event.target.value as AspectRatio }))}
-        aria-label="Aspect ratio"
-      >
-        <option value="9:16">9:16</option>
-        <option value="1:1">1:1</option>
-        <option value="16:9">16:9</option>
-      </select>
-      <label className="checkbox" title="Stack the left half of the video over the right half">
-        <input
-          type="checkbox"
-          checked={edl.split_screen && !faces.checked && !edl.facecam}
-          onChange={(event) => {
-            const on = event.target.checked;
-            if (on) faces.stop();
-            edit((e) => ({ ...(on ? withoutTracking(e) : e), split_screen: on, facecam: on ? null : e.facecam }));
-          }}
-        />
-        OmeTV split
-      </label>
-      <label
-        className="checkbox"
-        title="Gameplay fills the frame; drag the bottom-right box onto the streamer's face cam"
-      >
-        <input
-          type="checkbox"
-          checked={edl.facecam != null}
-          onChange={(event) => {
-            const on = event.target.checked;
-            if (on) faces.stop();
-            edit((e) =>
-              on
-                ? { ...withoutTracking(e), split_screen: false, facecam: e.facecam ?? DEFAULT_FACECAM }
-                : { ...e, facecam: null },
-            );
-          }}
-        />
-        Streamer mode
-      </label>
-      <label
-        className="checkbox"
-        title={faces.state?.error ?? "Cut to whoever is speaking (drag the preview to reframe a shot)"}
-      >
-        <input type="checkbox" checked={faces.checked} onChange={(event) => faces.toggle(event.target.checked)} />
-        Face tracking
-        {faces.state?.status === "tracking" &&
-          (faces.state.queued ? " (waiting for the worker…)" : ` ${Math.round(faces.state.progress * 100)}%`)}
-        {faces.state?.status === "failed" && <span className="error"> failed</span>}
-      </label>
-      <button type="button" onClick={splitAtPlayhead} title="Split at playhead (S)">
-        Split
-      </button>
-      <button
-        type="button"
-        onClick={deleteSelected}
-        disabled={selectedRange == null || edl.ranges.length < 2}
-        title="Delete selected range (Delete)"
-      >
-        Delete
-      </button>
-      <button type="button" onClick={undo} disabled={!canUndo} title="Undo (⌘Z)">
-        Undo
-      </button>
-      <button type="button" onClick={redo} disabled={!canRedo} title="Redo (⇧⌘Z)">
-        Redo
-      </button>
-      <span className={`save-state ${saveState}`} title={saveError ?? undefined}>
-        {SAVE_LABELS[saveState]}
-      </span>
+    <div className="editor-loading" aria-busy="true">
+      <div className="editor-head">
+        <div className="skeleton" style={{ width: 260, height: 18 }} />
+      </div>
+      <div className="editor-body">
+        <div className="preview-column">
+          <div className="preview-area">
+            <div className="loading-steps" role="status" aria-live="polite">
+              <Progress value={done.size / steps.length || null} />
+              <ul>
+                {steps.map(([step, label]) => (
+                  <li key={step} className={done.has(step) ? "done" : undefined}>
+                    {done.has(step) ? <Icon name="check" size={14} className="tone-ok" /> : <Spinner />}
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div className="side-panel skeleton-side">
+          <div className="skeleton" style={{ height: 30 }} />
+          <div className="skeleton" style={{ height: 14, width: "70%" }} />
+          <div className="skeleton" style={{ height: 14, width: "85%" }} />
+          <div className="skeleton" style={{ height: 14, width: "60%" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditorHead() {
+  const clip = useEditor((s) => s.clip)!;
+  const total = useEditor((s) => outputDuration(s.edl!.ranges));
+  return (
+    <header className="editor-head">
+      <div className="editor-title">
+        <h1 title={clip.reason || clip.title}>{clip.title}</h1>
+        <span className="num">{clock(total)}</span>
+      </div>
+      <SaveState />
     </header>
   );
 }
 
-const SAVE_LABELS = { saved: "Saved", pending: "Unsaved", saving: "Saving…", error: "Save failed" };
+/** Autosave, said plainly: saved / unsaved / saving / failed (with why, and Retry). */
+function SaveState() {
+  const saveState = useEditor((s) => s.saveState);
+  const saveError = useEditor((s) => s.saveError);
+  return (
+    <span className={`save-state ${saveState}`} role="status" aria-live="polite">
+      {saveState === "saved" && (
+        <>
+          <Icon name="check" size={13} /> Saved
+        </>
+      )}
+      {saveState === "pending" && (
+        <>
+          <span className="dot" /> Unsaved changes
+        </>
+      )}
+      {saveState === "saving" && (
+        <>
+          <Spinner size={12} /> Saving…
+        </>
+      )}
+      {saveState === "error" && (
+        <>
+          <Icon name="alert" size={13} />
+          <span className="save-error" title={saveError ?? undefined}>
+            Not saved{saveError ? `: ${saveError}` : ""}
+          </span>
+          <button type="button" className="small" onClick={retrySave}>
+            Retry
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
+
+type Layout = "standard" | "split" | "streamer";
+
+function Toolbar() {
+  const edl = useEditor((s) => s.edl)!;
+  const selectedRange = useEditor((s) => s.selectedRange);
+  const canUndo = useStore(useEditor.temporal, (s) => s.pastStates.length > 0);
+  const canRedo = useStore(useEditor.temporal, (s) => s.futureStates.length > 0);
+  const { edit } = useEditor.getState();
+  const faces = useFaceTracking();
+  // Stories (a narrator over built footage) have no use for the clipper's framing modes.
+  const story = edl.character != null;
+  const layout: Layout = edl.facecam ? "streamer" : edl.split_screen && !faces.checked ? "split" : "standard";
+
+  const setLayout = (next: Layout) => {
+    if (next !== "standard") faces.stop();
+    edit((e): Edl => {
+      if (next === "split") return { ...withoutTracking(e), split_screen: true, facecam: null };
+      if (next === "streamer")
+        return { ...withoutTracking(e), split_screen: false, facecam: e.facecam ?? DEFAULT_FACECAM };
+      return { ...e, split_screen: false, facecam: null };
+    });
+  };
+
+  return (
+    <div className="toolbar" role="toolbar" aria-label="Edit">
+      <div className="segmented" role="group" aria-label="Aspect ratio">
+        {(["9:16", "1:1", "16:9"] as AspectRatio[]).map((aspect) => (
+          <button
+            key={aspect}
+            type="button"
+            aria-pressed={edl.aspect === aspect}
+            onClick={() => edit((e) => ({ ...e, aspect }))}
+          >
+            {aspect}
+          </button>
+        ))}
+      </div>
+      {!story && (
+        <>
+          <div className="segmented" role="group" aria-label="Layout">
+            <button
+              type="button"
+              aria-pressed={layout === "standard"}
+              onClick={() => setLayout("standard")}
+              title="One window of the video"
+            >
+              <Icon name="frameStandard" size={14} /> Single
+            </button>
+            <button
+              type="button"
+              aria-pressed={layout === "split"}
+              onClick={() => setLayout("split")}
+              title="Split screen: the left half of the video stacked over the right half (two-person calls, OmeTV)"
+            >
+              <Icon name="frameSplit" size={14} /> Split
+            </button>
+            <button
+              type="button"
+              aria-pressed={layout === "streamer"}
+              onClick={() => setLayout("streamer")}
+              title="Streamer: gameplay fills the frame, with the face cam in a box (drag the box's picture onto the face)"
+            >
+              <Icon name="frameStreamer" size={14} /> Streamer
+            </button>
+          </div>
+          <FaceTrackingToggle faces={faces} />
+        </>
+      )}
+      <span className="spacer" />
+      <div className="tool-group">
+        <button type="button" className="ghost" onClick={splitAtPlayhead} title="Cut at the playhead (S)">
+          <Icon name="split" size={14} /> Cut
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={deleteSelected}
+          disabled={selectedRange == null || edl.ranges.length < 2}
+          title={selectedRange == null ? "Select a kept range on the timeline to remove it" : "Remove the selected range (Delete)"}
+        >
+          <Icon name="trash" size={14} /> Remove
+        </button>
+      </div>
+      <span className="tool-divider" />
+      <div className="tool-group">
+        <button type="button" className="icon-button" onClick={undo} disabled={!canUndo} aria-label="Undo" title={`Undo (${MOD}Z)`}>
+          <Icon name="undo" />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={redo}
+          disabled={!canRedo}
+          aria-label="Redo"
+          title={`Redo (${MOD}Shift+Z)`}
+        >
+          <Icon name="redo" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Face tracking, with its job's progress right beside it. */
+function FaceTrackingToggle({ faces }: { faces: ReturnType<typeof useFaceTracking> }) {
+  const state = faces.state;
+  return (
+    <>
+      <button
+        type="button"
+        className="toggle"
+        aria-pressed={faces.checked}
+        onClick={() => faces.toggle(!faces.checked)}
+        title="Follow whoever is speaking: the crop cuts between faces (drag the preview to reframe a shot)"
+      >
+        <Icon name="face" size={14} /> Face tracking
+      </button>
+      {state?.status === "tracking" && (
+        <span className="tracking-status" role="status" aria-live="polite">
+          {state.queued ? (
+            <>
+              <Icon name="clock" size={13} /> Waiting for the worker
+            </>
+          ) : (
+            <>
+              <Spinner size={12} /> Tracking <span className="num">{Math.round(state.progress * 100)}%</span>
+              <Progress value={state.progress > 0 ? state.progress : null} />
+            </>
+          )}
+        </span>
+      )}
+      {state?.status === "failed" && (
+        <span className="tracking-status failed" role="alert" title={state.error}>
+          <Icon name="alert" size={13} /> Tracking failed
+          <button type="button" className="small" onClick={faces.retry}>
+            Retry
+          </button>
+        </span>
+      )}
+    </>
+  );
+}
 
 function splitAtPlayhead() {
   const { edit, playhead } = useEditor.getState();
@@ -165,7 +327,7 @@ function useShortcuts() {
       } else if (mod && event.key.toLowerCase() === "y") {
         event.preventDefault();
         redo();
-      } else if (event.key === " ") {
+      } else if (event.key === " " && !target.closest("button")) {
         event.preventDefault();
         useEditor.getState().togglePlay();
       } else if (event.key.toLowerCase() === "s" && !mod) {

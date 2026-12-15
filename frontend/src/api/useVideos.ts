@@ -8,6 +8,7 @@ import { useJobEvents } from "./useJobEvents";
 export function useVideos() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const latest = useRef(videos);
   latest.current = videos;
 
@@ -17,6 +18,8 @@ export function useVideos() {
       setError(null);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -49,6 +52,7 @@ export function useVideos() {
 
   return {
     videos,
+    loading,
     error,
     upsert: (video: Video) => setVideos((current) => upsert(current, video)),
     remove: (id: string) => setVideos((current) => current.filter((v) => v.id !== id)),

@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { characterUrl, createStory, deleteVideo, getStoryOptions, retryJob } from "../api/client";
 import type { Background, BackgroundMode, NewStory, StoryOptions, Video } from "../api/types";
+import { Icon, Spinner } from "../Icon";
 import { BackgroundsSection } from "./BackgroundsSection";
 import { VideoCard } from "./SourcesPanel";
 
 interface Props {
   videos: Video[];
+  loading?: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAdded: (video: Video) => void;
@@ -47,7 +49,7 @@ function saveSettings(settings: Settings) {
   }
 }
 
-export function NarratorPanel({ videos, selectedId, onSelect, onAdded, onDeleted }: Props) {
+export function NarratorPanel({ videos, loading, selectedId, onSelect, onAdded, onDeleted }: Props) {
   const [options, setOptions] = useState<StoryOptions | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [title, setTitle] = useState("");
@@ -150,7 +152,9 @@ export function NarratorPanel({ videos, selectedId, onSelect, onAdded, onDeleted
             className={`character-choice none${settings.character === null ? " selected" : ""}`}
             onClick={() => pickCharacter(null)}
           >
-            <span className="no-character">∅</span>
+            <span className="no-character">
+              <Icon name="x" size={20} />
+            </span>
             <span>None</span>
           </button>
         </div>
@@ -166,7 +170,9 @@ export function NarratorPanel({ videos, selectedId, onSelect, onAdded, onDeleted
           </select>
         </label>
         <label className="field">
-          Speed {settings.speed.toFixed(2)}×
+          <span className="field-row">
+            Speed <span className="num">{settings.speed.toFixed(2)}×</span>
+          </span>
           <input
             type="range"
             min={0.8}
@@ -199,9 +205,11 @@ export function NarratorPanel({ videos, selectedId, onSelect, onAdded, onDeleted
           </select>
         </label>
 
-        <button type="submit" disabled={!text.trim() || creating || !options} title="Ctrl/⌘ + Enter">
+        <button type="submit" className="primary" disabled={!text.trim() || creating || !options} title="Ctrl+Enter">
+          {creating ? <Spinner size={13} /> : <Icon name="person" size={14} />}
           {creating ? "Starting…" : "Narrate"}
         </button>
+        {!options && !error && <p className="hint">Loading voices and characters…</p>}
       </form>
       {error && <p className="error">{error}</p>}
 
@@ -227,7 +235,13 @@ export function NarratorPanel({ videos, selectedId, onSelect, onAdded, onDeleted
           />
         ))}
       </ul>
-      {videos.length === 0 && <p className="placeholder">Paste a story above to make your first narration.</p>}
+      {loading && videos.length === 0 && <div className="skeleton skeleton-card" aria-busy="true" />}
+      {!loading && videos.length === 0 && (
+        <p className="empty-state">
+          <strong>No stories yet</strong>
+          Paste a story above to make your first narration.
+        </p>
+      )}
     </section>
   );
 }

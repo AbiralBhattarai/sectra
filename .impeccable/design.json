@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-24T00:00:00Z",
+  "title": "Design System: Sectra",
+  "extensions": {
+    "colorMeta": {
+      "desk-black": { "role": "neutral", "displayName": "Desk Black", "canonical": "var(--bg)", "tonalRamp": ["#0b0c0f", "#111317", "#1a1d23", "#2a2e36", "#4a515e", "#828ca0", "#cacdd3", "#ecedee"] },
+      "panel-graphite": { "role": "neutral", "displayName": "Panel Graphite", "canonical": "var(--panel)", "tonalRamp": ["#0b0c0f", "#111317", "#1a1d23", "#2a2e36", "#4a515e", "#828ca0", "#cacdd3", "#ecedee"] },
+      "seam-grey": { "role": "neutral", "displayName": "Seam Grey", "canonical": "var(--border)", "tonalRamp": ["#1d1e21", "#2a2e36", "#4c515d", "#656e80", "#858d9e", "#a8adb8", "#cbcdd2", "#ecedee"] },
+      "paper-white": { "role": "neutral", "displayName": "Paper White", "canonical": "var(--text)", "tonalRamp": ["#1d1e20", "#34373c", "#4d535c", "#67707f", "#868f9d", "#a9afb7", "#cbced2", "#e6e8eb"] },
+      "pencil-grey": { "role": "neutral", "displayName": "Pencil Grey", "canonical": "var(--muted)", "tonalRamp": ["#1d1e20", "#35373b", "#4f535a", "#6a717c", "#8a919c", "#abafb5", "#ccced1", "#ecedee"] },
+      "tally-blue": { "role": "primary", "displayName": "Tally Blue", "canonical": "var(--accent)", "tonalRamp": ["#0e192f", "#132d5d", "#114097", "#0752df", "#4f8cff", "#739ded", "#b0c5ed", "#e5eaf6"] },
+      "selected-ink": { "role": "neutral", "displayName": "Selected Ink", "tonalRamp": ["#0e1218", "#1f2632", "#2c3647", "#3d4b63", "#56698a", "#8394b1", "#b6c0d2", "#e5e9ef"] },
+      "cut-red": { "role": "error", "displayName": "Cut Red", "canonical": "var(--danger)", "tonalRamp": ["#2f0e0e", "#4a2226", "#971111", "#df0707", "#ff5d5d", "#ed7373", "#edb0b0", "#f6e5e5"] },
+      "go-green": { "role": "success", "displayName": "Go Green", "canonical": "var(--ok)", "tonalRamp": ["#152920", "#1d3b2c", "#2c7c58", "#32b479", "#3ecf8e", "#8bd5b4", "#bce1d0", "#e8f2ee"] },
+      "caution-amber": { "role": "warning", "displayName": "Caution Amber", "tonalRamp": ["#2d2610", "#3a331b", "#8e711a", "#d0a215", "#f2c94c", "#e5cb7b", "#e9dcb4", "#f5f1e6"] },
+      "overlay-violet": { "role": "lane", "displayName": "Overlay Violet", "tonalRamp": ["#1c1729", "#3a2f55", "#53437a", "#6c58a0", "#8d77c4", "#b197fc", "#d3c6fd", "#f0ebff"] },
+      "zoom-teal": { "role": "lane", "displayName": "Zoom Teal", "tonalRamp": ["#16222e", "#1f3f5a", "#285878", "#337399", "#4c94c4", "#74c0fc", "#b3dcfd", "#e8f5ff"] },
+      "caption-yellow": { "role": "in-frame", "displayName": "Caption Yellow", "tonalRamp": ["#2e2808", "#5c500f", "#8a7817", "#b8a01e", "#e6c826", "#ffe14d", "#ffee99", "#fff9e0"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Panel heading", "purpose": "Uppercase muted panel titles (Sources, Clips)." },
+      "title": { "displayName": "Title", "purpose": "Clip titles and the editor clip heading." },
+      "body": { "displayName": "Body", "purpose": "Default UI text, buttons, inputs." },
+      "label": { "displayName": "Label", "purpose": "Field labels, stage text, timecodes, small buttons." },
+      "hint": { "displayName": "Hint", "purpose": "Helper copy and chips." },
+      "lane": { "displayName": "Lane", "purpose": "Ruler ticks and text inside timeline blocks." },
+      "caption-bold": { "displayName": "Bold Highlight caption", "purpose": "In-frame only; render-matched Montserrat in cqmin." },
+      "caption-clean": { "displayName": "Clean / Boxed caption", "purpose": "In-frame only; render-matched Montserrat in cqmin." }
+    },
+    "shadows": [
+      { "name": "active-tab-underline", "value": "inset 0 -2px 0 var(--accent)", "purpose": "Marks the active Clipper/Narrator mode tab." },
+      { "name": "caption-soft", "value": "0 0.3cqmin 1cqmin rgb(0 0 0 / 85%)", "purpose": "In-frame Clean captions and overlay labels." }
+    ],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default filled action; every bare button starts here.",
+      "html": "<button class=\"ds-btn\">Add URL</button>",
+      "css": ".ds-btn { background: #2c68dc; color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; font: 14px Geist, system-ui, sans-serif; cursor: pointer; } .ds-btn:hover { background: #6a9dff; } .ds-btn:focus-visible { outline: 2px solid #4f8cff; outline-offset: 2px; } .ds-btn:disabled { opacity: 0.4; cursor: default; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action: red text on a dark red ground.",
+      "html": "<button class=\"ds-btn-danger\">Delete clip</button>",
+      "css": ".ds-btn-danger { background: #4a2226; color: #ff5d5d; border: 0; border-radius: 6px; padding: 6px 10px; font: 14px Geist, system-ui, sans-serif; cursor: pointer; } .ds-btn-danger:hover { background: #5a282d; } .ds-btn-danger:focus-visible { outline: 2px solid #ff5d5d; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Dark well on the panel surface.",
+      "html": "<input class=\"ds-input\" placeholder=\"Paste YouTube URLs, one per line\">",
+      "css": ".ds-input { background: #111317; color: #e6e8eb; border: 1px solid #2a2e36; border-radius: 6px; padding: 6px 8px; font: 14px Geist, system-ui, sans-serif; width: 280px; } .ds-input::placeholder { color: #8a919c; } .ds-input:focus-visible { outline: none; border-color: #4f8cff; }"
+    },
+    {
+      "name": "Mode Tabs",
+      "kind": "nav",
+      "refersTo": "mode-tab-active",
+      "description": "Clipper / Narrator switch with the brand wordmark.",
+      "html": "<nav class=\"ds-tabs\"><span class=\"ds-brand\">Sectra</span><button class=\"ds-tab ds-active\">Clipper <span class=\"ds-count\">4</span></button><button class=\"ds-tab\">Narrator <span class=\"ds-count\">2</span></button></nav>",
+      "css": ".ds-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: #1a1d23; font: 14px Geist, system-ui, sans-serif; color: #e6e8eb; } .ds-brand { font-weight: 700; letter-spacing: 0.02em; margin-right: 12px; } .ds-tab { background: none; color: #8a919c; border: 0; border-radius: 6px; padding: 5px 12px; display: flex; align-items: center; gap: 6px; font: inherit; cursor: pointer; } .ds-tab:hover { color: #e6e8eb; background: #111317; } .ds-tab.ds-active { color: #e6e8eb; background: #111317; box-shadow: inset 0 -2px 0 #4f8cff; } .ds-count { font-size: 11px; color: #8a919c; background: #2a2e36; border-radius: 999px; padding: 0 6px; }"
+    },
+    {
+      "name": "Clip Card",
+      "kind": "card",
+      "refersTo": "card-selected",
+      "description": "Clip list entry: title, score badge, clamped hook; selected state shown.",
+      "html": "<div class=\"ds-card ds-selected\"><div class=\"ds-row\"><span class=\"ds-title\">Why he quit the band</span><span class=\"ds-score ds-high\">87</span></div><p class=\"ds-hook\">“I walked out mid-soundcheck and never came back — here's what actually happened.”</p></div>",
+      "css": ".ds-card { width: 290px; padding: 8px; border: 1px solid #2a2e36; border-radius: 6px; background: #1a1d23; display: grid; gap: 4px; font: 14px Geist, system-ui, sans-serif; color: #e6e8eb; cursor: pointer; } .ds-card:hover { border-color: #3a3f49; } .ds-card.ds-selected { border-color: #4f8cff; background: #1f2632; } .ds-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .ds-title { font-weight: 600; } .ds-hook { margin: 0; color: #8a919c; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .ds-score { border-radius: 10px; padding: 0 7px; font-size: 12px; font-weight: 600; line-height: 20px; } .ds-high { background: #1d3b2c; color: #3ecf8e; }"
+    },
+    {
+      "name": "Score Badges",
+      "kind": "chip",
+      "refersTo": "score-high",
+      "description": "Virality score: bright status text on its dark ground.",
+      "html": "<span class=\"ds-score ds-high\">87</span> <span class=\"ds-score ds-mid\">64</span> <span class=\"ds-score ds-low\">31</span>",
+      "css": ".ds-score { display: inline-block; border-radius: 10px; padding: 0 7px; font: 600 12px/20px Geist, system-ui, sans-serif; } .ds-high { background: #1d3b2c; color: #3ecf8e; } .ds-mid { background: #3a331b; color: #f2c94c; } .ds-low { background: #3b1f22; color: #ff5d5d; }"
+    },
+    {
+      "name": "Post Status Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Per-platform posting state on a clip card.",
+      "html": "<div class=\"ds-chips\"><a class=\"ds-chip ds-posted\">✓ youtube</a><span class=\"ds-chip ds-failed\">✗ tiktok</span><span class=\"ds-chip ds-blocked\">🔒 instagram</span><span class=\"ds-chip\">… x</span></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 4px; font-family: Geist, system-ui, sans-serif; } .ds-chip { font-size: 11px; padding: 2px 6px; border-radius: 999px; border: 1px solid #2a2e36; color: #e6e8eb; text-decoration: none; white-space: nowrap; } .ds-posted { border-color: #3ecf8e; color: #3ecf8e; cursor: pointer; } .ds-posted:hover { background: #1d3b2c; } .ds-failed { border-color: #ff5d5d; color: #ff5d5d; } .ds-blocked { border-color: #f2c94c; color: #f2c94c; }"
+    },
+    {
+      "name": "Timeline Lanes",
+      "kind": "custom",
+      "description": "Signature: waveform well, Tally Blue range with handles, speech, caption, overlay and zoom lanes, red playhead.",
+      "html": "<div class=\"ds-track\"><div class=\"ds-lane ds-wave\"><span class=\"ds-range\" style=\"left:15%;width:45%\"><i class=\"ds-h ds-s\"></i><i class=\"ds-h ds-e\"></i></span></div><div class=\"ds-lane ds-speech\"><span style=\"left:12%;width:20%\"></span><span style=\"left:36%;width:30%\"></span></div><div class=\"ds-lane ds-cap\"><span style=\"left:15%;width:14%\">I walked out</span><span style=\"left:30%;width:16%\">mid-soundcheck</span></div><div class=\"ds-lane ds-ov\"><span style=\"left:15%;width:22%\">Title</span></div><div class=\"ds-lane ds-zoom\"><span style=\"left:40%;width:12%\">×1.3</span></div><div class=\"ds-playhead\" style=\"left:33%\"></div></div>",
+      "css": ".ds-track { position: relative; width: 520px; display: flex; flex-direction: column; gap: 3px; padding: 8px; background: #1a1d23; font: 10px Geist, system-ui, sans-serif; color: #e6e8eb; } .ds-lane { position: relative; } .ds-lane > span { position: absolute; top: 0; bottom: 0; } .ds-wave { height: 64px; background: #111317; border-radius: 4px; } .ds-range { background: rgb(79 140 255 / 22%); border: 1px solid rgb(79 140 255 / 70%); border-radius: 3px; } .ds-range:hover { background: rgb(79 140 255 / 38%); border-color: #4f8cff; } .ds-h { position: absolute; top: -1px; bottom: -1px; width: 8px; background: #4f8cff; cursor: ew-resize; } .ds-s { left: -4px; border-radius: 3px 0 0 3px; } .ds-e { right: -4px; border-radius: 0 3px 3px 0; } .ds-speech { height: 6px; } .ds-speech span { background: #3ecf8e66; border-radius: 2px; } .ds-cap { height: 20px; } .ds-cap span { background: #2a2e36; border-radius: 3px; line-height: 20px; padding: 0 3px; overflow: hidden; white-space: nowrap; } .ds-ov, .ds-zoom { height: 18px; } .ds-ov span { background: #3a2f55; border-radius: 3px; line-height: 18px; padding: 0 3px; } .ds-ov span:hover { outline: 1px solid #b197fc; } .ds-zoom span { background: #1f3f5a; border-radius: 3px; line-height: 18px; padding: 0 3px; } .ds-zoom span:hover { outline: 1px solid #74c0fc; } .ds-playhead { position: absolute; top: 8px; bottom: 8px; width: 2px; margin-left: -1px; background: #ff5d5d; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Shift Desk",
+    "overview": "Sectra looks like a solo workbench at one in the morning: dense, practical, lit by one cool lamp. It is a tool the user owns, not a product selling itself, so nothing on screen is decorative. Three near-black tones make up the desk, one blue marks what is live or selected, and the footage in the middle is the brightest thing in the room.\n\nEverything happens in a single viewport, a fixed grid with no page scroll: sources on the left, the editor in the centre, clips on the right, the timeline across the bottom and the Clipper / Narrator tabs across the top. Panels sit 1px apart, so the darker desk colour shows through as hairline seams. Density is high and type is small (14px body, 12px labels), sized for someone who spends hours here judging clips, not for a first-glance visitor.\n\nThere are two type worlds. The chrome uses a quiet sans. Inside the video frame, captions and overlays use Montserrat, sized in container units, because they are part of the output: the renderer burns the same font files into the MP4. The frame is a preview of the product, not part of the interface.",
+    "keyCharacteristics": [
+      "Dark, near-neutral graphite with a faint cool cast; `color-scheme: dark`.",
+      "One accent, Tally Blue, for action and selection.",
+      "A single-viewport grid of panels separated by 1px seams.",
+      "Small, dense type: a 10–14px scale, with uppercase muted section labels.",
+      "In-frame type (Montserrat, `cqmin` sizes) is render-matched and kept separate from chrome type.",
+      "Colour-coded timeline lanes: each lane type has its own muted ground and a brighter edge."
+    ],
+    "rules": [
+      { "name": "The One Lamp Rule", "body": "Tally Blue is the only accent in the chrome. A new state needs a reason before it gets a new hue: status uses the red/green/amber pairs, and timeline lanes use their own muted grounds.", "section": "colors" },
+      { "name": "The Footage Is Brightest Rule", "body": "No chrome surface is lighter than Seam Grey except text. The preview frame (black, with the video in it) is where the eye goes.", "section": "colors" },
+      { "name": "The Two Worlds Rule", "body": "Montserrat appears only inside `.frame`. Its sizes are `cqmin`, because the export ports them exactly (`ASS_SIZE_PER_EM`). Never use it for chrome, and never size in-frame text in px.", "section": "typography" }
+    ],
+    "dos": [
+      "**Do** use the CSS variables (`--bg`, `--panel`, `--border`, `--text`, `--muted`, `--accent`, `--danger`, `--ok`) rather than new literals.",
+      "**Do** keep Tally Blue as the single chrome accent for action and selection.",
+      "**Do** pair status colours as a bright hue on its own dark ground.",
+      "**Do** give a new timeline lane its own muted ground plus a brighter selected edge.",
+      "**Do** size in-frame text in `cqmin` with Montserrat, and update the renderer to match.",
+      "**Do** use tabular numerals for anything that ticks (timecodes, durations, progress)."
+    ],
+    "donts": [
+      "**Don't** add SaaS clip-tool gloss: gradients on buttons, glowing purple CTAs, sparkle \"AI\" iconography.",
+      "**Don't** drift into pro-NLE overload: walls of tiny icon-only controls with no labels.",
+      "**Don't** add social-app playfulness: bubbly oversized radii, emoji-led chrome, bouncy motion.",
+      "**Don't** make any chrome surface lighter than the footage, or add a light theme. The UI stays dark.",
+      "**Don't** use Montserrat or in-frame caption styling outside the preview frame."
+    ]
+  }
+}

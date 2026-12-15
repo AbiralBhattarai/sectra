@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { addBackgroundUrl, backgroundUrl, deleteBackground, listBackgrounds, retryJob, uploadBackground } from "../api/client";
 import type { Background, BackgroundLibrary, JobEvent } from "../api/types";
 import { useJobEvents } from "../api/useJobEvents";
+import { Icon } from "../Icon";
+import { Progress } from "../status";
 
 interface Props {
   /** Called with the finished clips whenever the library changes. */
@@ -98,8 +100,9 @@ export function BackgroundsSection({ onChange }: Props) {
   return (
     <div className="backgrounds">
       <button type="button" className="section-toggle" onClick={toggle} aria-expanded={open}>
-        {open ? "▾" : "▸"} Gameplay backgrounds · {library.ready.length}
-        {busy > 0 && ` (+${busy} adding)`}
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={14} /> Gameplay backgrounds
+        <span className="num muted">· {library.ready.length}</span>
+        {busy > 0 && <span className="muted">(+{busy} adding)</span>}
       </button>
       {open && (
         <>
@@ -128,7 +131,7 @@ export function BackgroundsSection({ onChange }: Props) {
                 Add
               </button>
               <label className="button" title="Upload gameplay files into this category">
-                Upload
+                <Icon name="upload" size={13} /> Upload
                 <input
                   type="file"
                   accept="video/*,.mkv"
@@ -149,16 +152,19 @@ export function BackgroundsSection({ onChange }: Props) {
           <ul className="background-list">
             {uploads.map((u) => (
               <li key={`upload-${u.name}`}>
-                <span className="stage">Uploading {u.name}</span>
-                <progress value={u.progress} max={1} />
+                <span className="stage">
+                  Uploading {u.name} <span className="num">· {Math.round(u.progress * 100)}%</span>
+                </span>
+                <Progress value={u.progress} />
               </li>
             ))}
             {library.pending.map((p) => (
               <li key={p.job_id}>
                 <span className="stage" title={p.source}>
-                  {p.category} · {p.status === "failed" ? "failed" : p.status === "queued" ? "waiting…" : "adding"}
+                  {p.category} ·{" "}
+                  {p.status === "failed" ? "failed" : p.status === "queued" ? "waiting for the worker" : `adding ${Math.round(p.progress * 100)}%`}
                 </span>
-                {p.status === "running" && <progress value={p.progress} max={1} />}
+                {p.status !== "failed" && <Progress value={p.status === "running" && p.progress > 0 ? p.progress : null} />}
                 {p.status === "failed" && (
                   <>
                     <span className="error">{p.error}</span>
@@ -187,14 +193,14 @@ export function BackgroundsSection({ onChange }: Props) {
                 </span>
                 <button
                   type="button"
-                  className="icon"
+                  className="icon-button small delete"
                   aria-label={`Delete ${b.name}`}
                   onClick={() => {
                     if (!window.confirm(`Delete "${b.name}" from the library?`)) return;
                     deleteBackground(b.ref).then(refresh, (e: Error) => setError(e.message));
                   }}
                 >
-                  ×
+                  <Icon name="trash" size={13} />
                 </button>
               </li>
             ))}

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listMusic, musicUrl, uploadMusic } from "../api/client";
+import { Icon, Spinner } from "../Icon";
+import { Progress } from "../status";
 import { useEditor } from "./store";
 import type { MusicTrack } from "./types";
 
@@ -8,32 +10,39 @@ const DEFAULT_VOLUME = 0.15;
 export function MusicEditor() {
   const music = useEditor((s) => s.edl!.music);
   const { edit } = useEditor.getState();
-  const [tracks, setTracks] = useState<MusicTrack[]>([]);
+  const [tracks, setTracks] = useState<MusicTrack[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  /** Upload progress 0..1 while a file is going up, else null. */
+  const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
   // Volume while the slider is held; committed as one undo step on release.
   const [draftVolume, setDraftVolume] = useState<number | null>(null);
 
   // Plays the chosen track on its own, to audition it without playing the clip.
   const auditionRef = useRef<HTMLAudioElement>(null);
-  const [auditioning, setAuditioning] = useState(false);
+  const [audition, setAudition] = useState<"off" | "loading" | "playing">("off");
 
-  useEffect(() => {
-    listMusic().then(setTracks, (e: Error) => setError(e.message));
-  }, []);
+  const load = () => {
+    setError(null);
+    listMusic().then(setTracks, (e: Error) => setError(`Couldn't load the music list: ${e.message}`));
+  };
+  useEffect(load, []);
 
-  const groups = useMemo(() => groupTracks(tracks), [tracks]);
+  const groups = useMemo(() => groupTracks(tracks ?? []), [tracks]);
 
   const toggleAudition = () => {
     const audio = auditionRef.current;
     if (!audio || !music) return;
-    if (auditioning) {
+    if (audition !== "off") {
       audio.pause();
-      setAuditioning(false);
+      setAudition("off");
     } else {
       audio.currentTime = 0;
       audio.volume = 0.6;
-      void audio.play().then(() => setAuditioning(true), () => setAuditioning(false));
+      setAudition("loading");
+      void audio.play().then(
+        () => setAudition("playing"),
+        () => setAudition("off"),
+      );
     }
   };
 
@@ -45,16 +54,16 @@ export function MusicEditor() {
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    setUploading(true);
+    setUploading({ name: file.name, progress: 0 });
     setError(null);
     try {
-      const track = await uploadMusic(file);
-      setTracks((current) => [...current, track].sort((a, b) => a.file.localeCompare(b.file)));
+      const track = await uploadMusic(file, (progress) => setUploading({ name: file.name, progress }));
+      setTracks((current) => [...(current ?? []), track].sort((a, b) => a.file.localeCompare(b.file)));
       choose(track.file);
     } catch (e) {
-      setError((e as Error).message);
+      setError(`Upload failed: ${(e as Error).message}`);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
@@ -66,65 +75,97 @@ export function MusicEditor() {
   return (
     <div className="tab-body">
       <label className="field">
-        Background track ({tracks.length} available)
+        <span className="field-row">
+          Track
+          {tracks && <span className="num">{tracks.length} available</span>}
+        </span>
         <span className="track-picker">
-          <select
-            value={music?.file ?? ""}
-            onChange={(event) => {
-              auditionRef.current?.pause();
-              setAuditioning(false);
-              choose(event.target.value);
-            }}
-          >
-            <option value="">None</option>
-            {groups.map(([label, items]) => (
-              <optgroup key={label} label={label}>
-                {items.map((track) => (
-                  <option key={track.file} value={track.file}>
-                    {track.artist ? `${track.name} — ${track.artist}` : track.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          {tracks == null && !error ? (
+            <span className="skeleton" style={{ flex: 1, height: 30 }} aria-label="Loading tracks" />
+          ) : (
+            <select
+              value={music?.file ?? ""}
+              onChange={(event) => {
+                auditionRef.current?.pause();
+                setAudition("off");
+                choose(event.target.value);
+              }}
+            >
+              <option value="">None</option>
+              {groups.map(([label, items]) => (
+                <optgroup key={label} label={label}>
+                  {items.map((track) => (
+                    <option key={track.file} value={track.file}>
+                      {track.artist ? `${track.name} — ${track.artist}` : track.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          )}
           <button
             type="button"
-            className="small"
+            className="icon-button"
             disabled={!music}
             onClick={toggleAudition}
-            aria-label={auditioning ? "Stop preview" : "Preview track"}
+            aria-label={audition !== "off" ? "Stop preview" : "Preview track"}
             title="Listen to the track on its own"
           >
-            {auditioning ? "■" : "▶"}
+            {audition === "loading" ? <Spinner size={13} /> : <Icon name={audition === "playing" ? "pause" : "play"} size={14} />}
           </button>
         </span>
         {music && (
-          <audio
-            ref={auditionRef}
-            src={musicUrl(music.file)}
-            preload="none"
-            onEnded={() => setAuditioning(false)}
-          />
+          <audio ref={auditionRef} src={musicUrl(music.file)} preload="none" onEnded={() => setAudition("off")} />
         )}
       </label>
-      <label className="button">
-        {uploading ? "Uploading…" : "Upload track"}
-        <input
-          type="file"
-          accept="audio/*"
-          hidden
-          disabled={uploading}
-          onChange={(event) => {
-            void upload(event.target.files?.[0]);
-            event.target.value = "";
-          }}
-        />
-      </label>
-      {error && <p className="error">{error}</p>}
+      {tracks && tracks.length === 0 && (
+        <p className="empty-state">
+          <strong>No tracks yet</strong>
+          <span>
+            Run <code>make music</code> to download the 90 built-in CC0 tracks, or upload your own.
+          </span>
+        </p>
+      )}
+      {uploading ? (
+        <div className="task" role="status" aria-live="polite">
+          <div className="task-line">
+            <Spinner />
+            <span className="task-label">
+              Uploading {uploading.name} <span className="num">· {Math.round(uploading.progress * 100)}%</span>
+            </span>
+          </div>
+          <Progress value={uploading.progress} />
+        </div>
+      ) : (
+        <label className="button">
+          <Icon name="upload" size={14} /> Upload a track
+          <input
+            type="file"
+            accept="audio/*"
+            hidden
+            onChange={(event) => {
+              void upload(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      )}
+      {error && (
+        <p className="error">
+          {error}{" "}
+          {tracks == null && (
+            <button type="button" className="small" onClick={load}>
+              Retry
+            </button>
+          )}
+        </p>
+      )}
       {music && (
         <>
           <label className="field">
-            Volume {Math.round((draftVolume ?? music.volume) * 100)}%
+            <span className="field-row">
+              Volume <span className="num">{Math.round((draftVolume ?? music.volume) * 100)}%</span>
+            </span>
             <input
               type="range"
               min={0}
@@ -146,7 +187,7 @@ export function MusicEditor() {
             />
             Lower the music while someone speaks
           </label>
-          <p className="stage">The track starts with the clip and loops if it's shorter.</p>
+          <p className="hint">The track starts with the clip and loops if it's shorter.</p>
         </>
       )}
     </div>

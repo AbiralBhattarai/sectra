@@ -11,8 +11,18 @@ import type {
   VideoFile,
 } from "./types";
 
+/** What a dropped connection says instead of the browser's bare "Failed to fetch". */
+export const OFFLINE_MESSAGE = "can't reach the server";
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  let response: Response;
+  try {
+    response = await fetch(url, init);
+  } catch (e) {
+    // fetch only rejects when the request never got an answer; aborts keep their own error.
+    if ((e as Error).name === "AbortError") throw e;
+    throw new Error(OFFLINE_MESSAGE);
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(describeError(body) ?? `${response.status} ${response.statusText}`);
@@ -91,7 +101,7 @@ function uploadRaw<T>(url: string, file: File, onProgress: (fraction: number) =>
       if (xhr.status < 300) resolve(body as T);
       else reject(new Error(describeError(body) ?? `Upload failed (${xhr.status})`));
     };
-    xhr.onerror = () => reject(new Error("Upload failed: network error"));
+    xhr.onerror = () => reject(new Error(OFFLINE_MESSAGE));
     xhr.send(file);
   });
 }
@@ -100,11 +110,8 @@ export const listMusic = () => request<MusicTrack[]>("/api/music");
 
 export const musicUrl = (file: string) => `/api/music/${encodeURIComponent(file)}`;
 
-export const uploadMusic = (file: File) =>
-  request<MusicTrack>(`/api/music/upload?filename=${encodeURIComponent(file.name)}`, {
-    method: "POST",
-    body: file,
-  });
+export const uploadMusic = (file: File, onProgress: (fraction: number) => void = () => undefined) =>
+  uploadRaw<MusicTrack>(`/api/music/upload?filename=${encodeURIComponent(file.name)}`, file, onProgress);
 
 export const listExports = (clipId: string) => request<Export[]>(`/api/clips/${clipId}/exports`);
 

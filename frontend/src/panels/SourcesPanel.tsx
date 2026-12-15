@@ -1,9 +1,12 @@
 import { useState, type DragEvent, type FormEvent } from "react";
 import { addVideoUrl, deleteVideo, mediaUrl, retryJob, uploadVideo } from "../api/client";
 import type { Job, Video } from "../api/types";
+import { Icon, Spinner } from "../Icon";
+import { Progress } from "../status";
 
 interface Props {
   videos: Video[];
+  loading?: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAdded: (video: Video) => void;
@@ -15,7 +18,7 @@ interface Upload {
   progress: number;
 }
 
-export function SourcesPanel({ videos, selectedId, onSelect, onAdded, onDeleted }: Props) {
+export function SourcesPanel({ videos, loading, selectedId, onSelect, onAdded, onDeleted }: Props) {
   const [urls, setUrls] = useState("");
   const [clipPrompt, setClipPrompt] = useState("");
   const [adding, setAdding] = useState(false);
@@ -93,8 +96,8 @@ export function SourcesPanel({ videos, selectedId, onSelect, onAdded, onDeleted 
     >
       <header className="panel-header">
         <h2>Sources</h2>
-        <label className="button">
-          Upload
+        <label className="button small" title="Upload video files (or drop them anywhere on this panel)">
+          <Icon name="upload" size={13} /> Upload
           <input
             type="file"
             accept="video/*,.mkv"
@@ -119,7 +122,8 @@ export function SourcesPanel({ videos, selectedId, onSelect, onAdded, onDeleted 
           }}
           disabled={adding}
         />
-        <button type="submit" disabled={adding || urlCount === 0} title="Ctrl/⌘ + Enter">
+        <button type="submit" className="primary" disabled={adding || urlCount === 0} title="Ctrl+Enter">
+          {adding ? <Spinner size={13} /> : null}
           {adding ? "Adding…" : urlCount > 1 ? `Add ${urlCount}` : "Add"}
         </button>
       </form>
@@ -138,11 +142,15 @@ export function SourcesPanel({ videos, selectedId, onSelect, onAdded, onDeleted 
       <ul className="video-list">
         {uploads.map((u) => (
           <li key={`upload-${u.name}`} className="video-card">
-            <div className="thumb" />
+            <div className="thumb">
+              <Icon name="upload" size={16} />
+            </div>
             <div className="video-meta">
               <span className="video-title">{u.name}</span>
-              <span className="stage">Uploading</span>
-              <progress value={u.progress} max={1} />
+              <span className="stage">
+                Uploading <span className="num">· {Math.round(u.progress * 100)}%</span>
+              </span>
+              <Progress value={u.progress} />
             </div>
           </li>
         ))}
@@ -163,8 +171,17 @@ export function SourcesPanel({ videos, selectedId, onSelect, onAdded, onDeleted 
           />
         ))}
       </ul>
-      {videos.length === 0 && uploads.length === 0 && (
-        <p className="placeholder">Add a URL or drop video files here.</p>
+      {loading && videos.length === 0 && (
+        <div className="video-list" aria-busy="true">
+          <div className="skeleton skeleton-card" />
+          <div className="skeleton skeleton-card" />
+        </div>
+      )}
+      {!loading && videos.length === 0 && uploads.length === 0 && (
+        <p className="empty-state">
+          <strong>No videos yet</strong>
+          Paste a YouTube (or any yt-dlp) URL above, or drop video files on this panel.
+        </p>
       )}
     </section>
   );
@@ -192,24 +209,29 @@ export function VideoCard({ video, selected, onSelect, onRetry, onDelete, stageN
       {video.status === "ready" ? (
         <img className="thumb" src={mediaUrl(video.id, "thumbnail.jpg")} alt="" />
       ) : (
-        <div className="thumb" />
+        <div className="thumb">
+          {video.status === "processing" ? <Spinner size={14} /> : <Icon name="alert" size={16} className="tone-danger" />}
+        </div>
       )}
       <div className="video-meta">
         <span className="video-title">{video.title}</span>
         {video.status === "ready" && (
-          <span className="stage">
+          <span className="stage num">
             {formatDuration(video.duration)} · {video.width}×{video.height}
           </span>
         )}
         {video.status === "processing" && job && (
           <>
             <span className="stage">{stageLabel(job, names)}</span>
-            <progress value={job.progress} max={1} />
+            <Progress value={job.status === "running" && job.progress > 0 ? job.progress : null} />
           </>
         )}
         {video.status === "failed" && job && (
           <>
-            <span className="error">{job.error ?? "Failed"}</span>
+            <span className="error" title={job.error ?? undefined}>
+              {names[job.type] ? `Couldn't ${names[job.type]}: ` : ""}
+              {job.error ?? "failed"}
+            </span>
             <button
               type="button"
               className="small"
@@ -218,21 +240,22 @@ export function VideoCard({ video, selected, onSelect, onRetry, onDelete, stageN
                 onRetry(job);
               }}
             >
-              Retry {names[job.type] ?? job.type}
+              <Icon name="refresh" size={13} /> Retry {names[job.type] ?? job.type}
             </button>
           </>
         )}
       </div>
       <button
         type="button"
-        className="icon"
-        aria-label="Delete video"
+        className="icon-button small delete"
+        aria-label={`Delete ${video.title}`}
+        title="Delete the video and its files"
         onClick={(event) => {
           event.stopPropagation();
           onDelete();
         }}
       >
-        ×
+        <Icon name="trash" size={13} />
       </button>
     </li>
   );
@@ -250,10 +273,13 @@ const STAGE_NAMES: Record<string, string> = {
   compose: "build the video",
 };
 
-function stageLabel(job: Job, names: Record<string, string>): string {
-  const name = names[job.type] ?? job.type;
+export function stageLabel(job: Job, names: Record<string, string>): string {
+  const all = { ...STAGE_NAMES, ...names };
+  const name = all[job.type] ?? job.type;
   const label = name[0].toUpperCase() + name.slice(1);
-  return job.status === "queued" ? `Waiting to ${name}` : `${label} · ${Math.round(job.progress * 100)}%`;
+  if (job.status === "queued") return `Waiting to ${name} (the worker is busy or starting)`;
+  if (job.status === "failed") return `Couldn't ${name}`;
+  return job.progress > 0 ? `${label} · ${Math.round(job.progress * 100)}%` : `${label}…`;
 }
 
 export function formatDuration(seconds: number | null): string {

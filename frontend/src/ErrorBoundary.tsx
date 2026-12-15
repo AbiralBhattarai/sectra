@@ -20,13 +20,16 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="panel">
-        <p className="error">
-          {this.props.label} crashed: {this.state.error.message}
-        </p>
-        <button type="button" className="small" onClick={() => this.setState({ error: null })}>
-          Try again
-        </button>
+      <div className="editor-empty" role="alert">
+        <div className="empty-copy">
+          <h2>The {this.props.label.toLowerCase()} hit an error</h2>
+          <p className="task-error">{this.state.error.message}</p>
+          <div>
+            <button type="button" className="primary" onClick={() => this.setState({ error: null })}>
+              Try again
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

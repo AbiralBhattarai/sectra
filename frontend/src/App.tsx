@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ActivityTray } from "./ActivityTray";
+import { useActivity } from "./api/activity";
 import { mediaUrl } from "./api/client";
 import type { Clip, VideoKind } from "./api/types";
 import { useVideos } from "./api/useVideos";
 import { Editor } from "./editor/Editor";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { Icon } from "./Icon";
 import { ClipsPanel } from "./panels/ClipsPanel";
 import { NarratorPanel } from "./panels/NarratorPanel";
-import { SourcesPanel } from "./panels/SourcesPanel";
+import { SourcesPanel, stageLabel } from "./panels/SourcesPanel";
+import { Progress } from "./status";
 import { Timeline } from "./timeline/Timeline";
 
 type Mode = "clipper" | "narrator";
@@ -26,7 +30,7 @@ function initialMode(): Mode {
 }
 
 export function App() {
-  const { videos, error, upsert, remove } = useVideos();
+  const { videos, loading, error, upsert, remove } = useVideos();
   const [mode, setMode] = useState<Mode>(initialMode);
   // Each tab remembers its own selection.
   const [selectedIds, setSelectedIds] = useState<Record<Mode, string | null>>({ clipper: null, narrator: null });
@@ -36,6 +40,10 @@ export function App() {
   const selectedId = selectedIds[mode];
   const selected = shown.find((v) => v.id === selectedId) ?? null;
   const clip = selectedClip?.video_id === selectedId ? selectedClip : null;
+
+  // The Activity tray names jobs after their videos, and lists stages already running.
+  const seed = useActivity((s) => s.seed);
+  useEffect(() => seed(videos), [videos, seed]);
 
   const selectVideo = (id: string | null) => {
     setSelectedIds((current) => ({ ...current, [mode]: id }));
@@ -57,26 +65,33 @@ export function App() {
 
   return (
     <div className="app">
-      <nav className="mode-tabs" role="tablist" aria-label="Feature">
-        <span className="brand">Sectra</span>
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="tab"
-            aria-selected={mode === m.id}
-            className={mode === m.id ? "active" : undefined}
-            title={m.hint}
-            onClick={() => switchMode(m.id)}
-          >
-            {m.label}
-            <span className="count">{videos.filter((v) => (v.kind ?? "source") === m.kind).length}</span>
-          </button>
-        ))}
-      </nav>
+      <header className="topbar">
+        <span className="brand">
+          <BrandMark />
+          Sectra
+        </span>
+        <nav className="mode-tabs" role="tablist" aria-label="Feature">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.id}
+              className={mode === m.id ? "active" : undefined}
+              title={m.hint}
+              onClick={() => switchMode(m.id)}
+            >
+              {m.label}
+              <span className="count num">{videos.filter((v) => (v.kind ?? "source") === m.kind).length}</span>
+            </button>
+          ))}
+        </nav>
+        <ActivityTray />
+      </header>
       {mode === "clipper" ? (
         <SourcesPanel
           videos={shown}
+          loading={loading}
           selectedId={selectedId}
           onSelect={selectVideo}
           onAdded={upsert}
@@ -85,6 +100,7 @@ export function App() {
       ) : (
         <NarratorPanel
           videos={shown}
+          loading={loading}
           selectedId={selectedId}
           onSelect={selectVideo}
           onAdded={upsert}
@@ -92,37 +108,17 @@ export function App() {
         />
       )}
       <main className="panel editor">
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="banner error" role="alert">
+            <Icon name="alert" size={14} /> Couldn't reach the Sectra API: {error}. Is <code>docker compose up</code> running?
+          </p>
+        )}
         {clip && selected ? (
           <ErrorBoundary key={clip.id} label="Editor">
             <Editor clipId={clip.id} video={selected} />
           </ErrorBoundary>
         ) : (
-          <>
-            <h2>Editor</h2>
-            {/* width is set once normalization has written source.mp4 — minutes into a
-                long pipeline — so the video is watchable long before clips exist. */}
-            {selected && selected.width != null ? (
-              <>
-                <video
-                  key={selected.id}
-                  className="preview"
-                  src={mediaUrl(selected.id, "source.mp4")}
-                  controls
-                  preload="metadata"
-                />
-                {selected.status === "processing" && (
-                  <p className="stage">
-                    {mode === "narrator"
-                      ? "Still captioning — the parts will appear on the right when ready."
-                      : "Still processing — clips will appear on the right when ready."}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="placeholder">{placeholder(mode, selected != null)}</p>
-            )}
-          </>
+          <EditorEmpty mode={mode} video={selected} />
         )}
       </main>
       <ClipsPanel video={selected} selectedClipId={clip?.id ?? null} onSelect={setSelectedClip} />
@@ -131,21 +127,66 @@ export function App() {
           <Timeline />
         </ErrorBoundary>
       ) : (
-        <section className="panel timeline">
-          <h2>Timeline</h2>
+        <section className="panel timeline timeline-empty">
+          <p className="placeholder">The timeline appears when a {mode === "narrator" ? "part" : "clip"} is open.</p>
         </section>
       )}
     </div>
   );
 }
 
-function placeholder(mode: Mode, selected: boolean): string {
-  if (mode === "narrator") {
-    return selected
-      ? "Narrating — the video will play here once the voice-over is built."
-      : "Paste a story on the left, then pick a part to edit it here.";
-  }
-  return selected
-    ? "Downloading — the video will play here in a few minutes."
-    : "Select a video, then a clip to edit it here.";
+/** The editor before a clip is open: what to do next, or what the pipeline is doing. */
+function EditorEmpty({ mode, video }: { mode: Mode; video: ReturnType<typeof useVideos>["videos"][number] | null }) {
+  const job = video?.current_job;
+  const processing = video?.status === "processing";
+  // width is set once normalization has written source.mp4 (minutes into a long
+  // pipeline), so the video is watchable long before clips exist.
+  const watchable = video != null && video.width != null;
+  const item = mode === "narrator" ? "part" : "clip";
+  return (
+    <div className="editor-empty">
+      {watchable && (
+        <video key={video.id} className="preview" src={mediaUrl(video.id, "source.mp4")} controls preload="metadata" />
+      )}
+      <div className="empty-copy">
+        {!video && (
+          <>
+            <h2>{mode === "narrator" ? "Narrate a story" : "Open a clip to edit it"}</h2>
+            <p>
+              {mode === "narrator"
+                ? "Paste a story on the left. Sectra narrates it, cuts it into parts, and each part opens here."
+                : "Add a video on the left. Once it's transcribed and analysed, its clips appear on the right; pick one to edit it here."}
+            </p>
+          </>
+        )}
+        {video && processing && job && (
+          <>
+            <h2>{video.title}</h2>
+            <p className="stage">
+              {stageLabel(job, mode === "narrator" ? { analyze: "split into parts" } : {})}
+              {watchable ? ` · you can watch it while the ${item}s are found` : ""}
+            </p>
+            <Progress value={job.status === "running" && job.progress > 0 ? job.progress : null} />
+          </>
+        )}
+        {video && video.status === "failed" && (
+          <>
+            <h2>{video.title}</h2>
+            <p className="task-error">{job?.error ?? "Processing failed."} Retry it from the list on the left.</p>
+          </>
+        )}
+        {video && video.status === "ready" && <p className="stage">Pick a {item} on the right to edit it.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** The wordmark's mark: a frame with a cut through it. */
+function BrandMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <rect x="4.5" y="1.5" width="9" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M2 10.5 16 6.5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
 }

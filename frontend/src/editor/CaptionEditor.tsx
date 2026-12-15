@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Icon } from "../Icon";
 import { paginate } from "./captions";
 import { clamp, sourceToOutput } from "./edlOps";
 import { clock } from "./Preview";
@@ -31,7 +32,7 @@ export function CaptionEditor() {
   return (
     <div className="tab-body">
       <label className="field">
-        Caption style
+        Style
         <select
           value={edl.captions.style}
           onChange={(event) =>
@@ -53,7 +54,7 @@ export function CaptionEditor() {
       <ol className="caption-pages">
         {pages.map((page) => (
           <li key={`${page.start}-${page.words[0].text}`}>
-            <span className="stage">{clock(sourceToOutput(page.start, edl.ranges))}</span>
+            <span className="timecode">{clock(sourceToOutput(page.start, edl.ranges))}</span>
             <span>
               {page.words.map((word) => (
                 <button
@@ -69,7 +70,13 @@ export function CaptionEditor() {
           </li>
         ))}
       </ol>
-      {words.length === 0 && <p className="placeholder">No words in this clip.</p>}
+      {words.length === 0 && (
+        <p className="empty-state">
+          <strong>No words in this clip</strong>
+          The transcript has no speech in the kept ranges.
+        </p>
+      )}
+      {words.length > 0 && selected == null && <p className="hint">Click a word to fix its text or timing.</p>}
     </div>
   );
 }
@@ -89,7 +96,7 @@ function CaptionPosition() {
     <div className="caption-position">
       <label className="checkbox">
         <input type="checkbox" checked={y != null} onChange={(e) => setY(e.target.checked ? 0.8 : null)} />
-        Custom height
+        Set the height myself
       </label>
       {y != null && (
         <input
@@ -110,6 +117,7 @@ function CaptionPosition() {
 }
 
 function WordForm({ index, word }: { index: number; word: Word }) {
+  const ranges = useEditor((s) => s.edl!.ranges);
   const { edit, selectWord } = useEditor.getState();
   const [text, setText] = useState(word.text);
   useEffect(() => setText(word.text), [word]);
@@ -125,7 +133,20 @@ function WordForm({ index, word }: { index: number; word: Word }) {
     update({ [field]: Math.round(clamp(word[field] + delta, 0, Infinity) * 100) / 100 });
 
   return (
-    <div className="word-form">
+    <div className="form-card">
+      <div className="form-card-head">
+        Word
+        <button
+          type="button"
+          className="danger small"
+          onClick={() => {
+            edit((e) => ({ ...e, captions: { ...e.captions, words: e.captions.words.filter((_, i) => i !== index) } }));
+            selectWord(null);
+          }}
+        >
+          <Icon name="trash" size={13} /> Delete
+        </button>
+      </div>
       <input
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -135,22 +156,16 @@ function WordForm({ index, word }: { index: number; word: Word }) {
       />
       {(["start", "end"] as const).map((field) => (
         <div className="nudge" key={field}>
-          <span>{field}</span>
-          <button type="button" onClick={() => nudge(field, -0.05)}>−</button>
-          <span className="timecode">{word[field].toFixed(2)}</span>
-          <button type="button" onClick={() => nudge(field, 0.05)}>+</button>
+          <span>{field === "start" ? "Start" : "End"}</span>
+          <button type="button" className="icon-button" aria-label={`${field} earlier`} onClick={() => nudge(field, -0.05)}>
+            <Icon name="minus" size={13} />
+          </button>
+          <span className="timecode">{clock(sourceToOutput(word[field], ranges), 2)}</span>
+          <button type="button" className="icon-button" aria-label={`${field} later`} onClick={() => nudge(field, 0.05)}>
+            <Icon name="plus" size={13} />
+          </button>
         </div>
       ))}
-      <button
-        type="button"
-        className="danger"
-        onClick={() => {
-          edit((e) => ({ ...e, captions: { ...e.captions, words: e.captions.words.filter((_, i) => i !== index) } }));
-          selectWord(null);
-        }}
-      >
-        Delete word
-      </button>
     </div>
   );
 }

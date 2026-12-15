@@ -333,8 +333,12 @@ shared. The frontend filters `GET /api/videos` by `kind` per tab.
 Characters (`assets/characters/<name>/`, drawn by `scripts/make_characters.py`, stdlib):
 - Layers on one 1000×1500 canvas (`CANVAS_ASPECT` 2:3): `base/<emotion>.svg` (figure +
   eyes, no mouth), `mouth/{A..H,X}.svg` (Rhubarb shapes), `blink.svg`, `preview.svg`.
-  White figures with near-black outlines; the guy's dark hair/beard have a grey rim so
-  they read on black. Change the script and re-run `make characters`.
+  Stick bodies (white, near-black outline) with **semi-realistic heads**: shaded skin,
+  irises/lids, nose, lips, hair, per-character `Look` (skin/iris/lip/hair palettes, jaw).
+  Every gradient is `userSpaceOnUse`, so the blink patch lands on the face's exact colour;
+  every head layer (face, hair, mouths, blink) is wrapped in the same `HEAD_TRANSFORM`
+  squeeze, so they must stay in sync. Sam's moustache lives in the mouth layers (it rides
+  the upper lip). Change the script and re-run `make characters`.
 - `domain/services/character_timeline.py` ≡ `editor/character.ts` (mirrored tests): box
   geometry, mouth at t (binary search), moods, **deterministic blinks** (Park–Miller, exact
   in JS doubles), idle bob. All source time; the render maps output→source with
@@ -418,6 +422,22 @@ Editor (`frontend/src/editor/`, `timeline/`):
   has unsaved edits. Download lives in the editor's Export tab.
 - Sources has a "What kind of clips?" field sent with every URL/upload; "Find clips
   again" opens a form prefilled with the video's `clip_prompt`.
+
+Status & activity:
+- One shared `/api/events` EventSource (`api/useJobEvents.ts`). Each hook used to open its
+  own and the SSE streams starved the browser's ~6 per-host connections (requests hung).
+  `useConnection()` reports open/connecting/lost.
+- The top bar's Activity tray (`ActivityTray.tsx`, store `api/activity.ts`) lists every job
+  from job events (seeded with processing videos' current stage), named after its video/clip.
+- Long-running UI uses `status.tsx` (`TaskStatus`, `Progress`, time-left estimate) and
+  `Icon.tsx` (drawn SVG icons + `Spinner`; no emoji/glyph icons). Opening a clip shows which
+  parts are still loading; the preview shows Loading/Buffering; autosave failures show the
+  reason and Retry (`retrySave`).
+- Autosave ignores the EDL swap when a clip opens (it used to PUT the untouched clip).
+- UI fonts: Geist/Geist Mono in `frontend/src/ui-fonts` (bundled by Vite). See DESIGN.md.
+
+**Windows bind mount:** Vite in the `web` container doesn't see file changes from the host;
+after editing the frontend run `docker compose restart web` before checking the UI.
 
 UI checks without a desktop browser: run Playwright headless in Docker on the web
 container's network (so `localhost:5173` is Vite and its host check passes):

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getStoryOptions } from "../api/client";
+import { Icon } from "../Icon";
 import type { StoryOptions } from "../api/types";
 import { clamp, sourceToOutput } from "./edlOps";
 import { clock } from "./Preview";
@@ -58,7 +59,9 @@ export function CharacterEditor() {
         </select>
       </label>
       <label className="field">
-        Size
+        <span className="field-row">
+          Size <span className="num">{Math.round((draftScale ?? track.scale) * 100)}%</span>
+        </span>
         <input
           type="range"
           min={0.15}
@@ -78,7 +81,7 @@ export function CharacterEditor() {
       </label>
       <p className="hint">Drag the narrator in the preview to move it.</p>
       <button type="button" onClick={captionsAbove}>
-        Put captions above the narrator
+        Move captions above the narrator
       </button>
 
       <h3 className="subhead">Expressions</h3>
@@ -86,7 +89,7 @@ export function CharacterEditor() {
       <ul className="mood-list">
         {track.moods.map((mood, index) => (
           <li key={`${mood.start}-${index}`}>
-            <button type="button" className="small" onClick={() => seek(mood.start)}>
+            <button type="button" className="ghost small timecode" onClick={() => seek(mood.start)} title="Jump here">
               {clock(sourceToOutput(mood.start, edl.ranges))}
             </button>
             <select
@@ -101,20 +104,21 @@ export function CharacterEditor() {
                 </option>
               ))}
             </select>
-            <span className="stage">{(mood.end - mood.start).toFixed(1)}s</span>
+            <span className="num muted">{(mood.end - mood.start).toFixed(1)}s</span>
             <button
               type="button"
-              className="icon"
+              className="icon-button small delete"
               aria-label="Remove expression"
               onClick={() => setMoods(track.moods.filter((_, i) => i !== index))}
             >
-              ×
+              <Icon name="x" size={13} />
             </button>
           </li>
         ))}
       </ul>
+      {track.moods.length === 0 && <p className="hint">No expressions: the narrator stays neutral throughout.</p>}
       <button type="button" onClick={addMood}>
-        + Expression at playhead
+        <Icon name="plus" size={14} /> Expression at the playhead
       </button>
     </div>
   );

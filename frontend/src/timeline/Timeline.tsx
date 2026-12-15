@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { paginate } from "../editor/captions";
+import { Icon } from "../Icon";
 import { updateZoom } from "../editor/crop";
 import { clamp, outputToSource, trimRange } from "../editor/edlOps";
 import { useEditor } from "../editor/store";
@@ -19,7 +20,14 @@ interface Drag {
 /** Renders once the clip is loaded, so the track element exists before it's measured. */
 export function Timeline() {
   const loaded = useEditor((s) => s.edl != null);
-  return loaded ? <TimelineView /> : null;
+  return loaded ? (
+    <TimelineView />
+  ) : (
+    <section className="panel timeline" aria-busy="true">
+      <div className="skeleton" style={{ height: 18, width: 120 }} />
+      <div className="skeleton" style={{ flex: 1 }} />
+    </section>
+  );
 }
 
 function TimelineView() {
@@ -97,6 +105,13 @@ function TimelineView() {
     setDrag(null);
   };
 
+  /** Zoom the view about its centre (the toolbar's − / + buttons). */
+  const zoomBy = (factor: number) => {
+    const middle = (view.start + view.end) / 2;
+    const length = clamp(span * factor, MIN_VIEW_SECONDS, Math.max(duration, MIN_VIEW_SECONDS));
+    setView(within({ start: middle - length / 2, end: middle + length / 2 }, duration));
+  };
+
   const onWheel = (event: WheelEvent) => {
     if (event.ctrlKey || event.metaKey) {
       const anchor = timeAt(event.clientX);
@@ -114,11 +129,29 @@ function TimelineView() {
     <section className="panel timeline">
       <header className="panel-header">
         <h2>Timeline</h2>
-        <span className="stage">⌘/Ctrl + scroll to zoom · scroll to pan · drag range edges to trim</span>
-        <button type="button" className="small" onClick={() => setView(fitView(shown.ranges, duration))}>
-          Fit
-        </button>
+        <span className="hint">Drag a blue range's edges to trim · Ctrl+scroll to zoom · scroll to pan</span>
+        <div className="timeline-tools">
+          <button type="button" className="icon-button small" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1.5)}>
+            <Icon name="minus" size={14} />
+          </button>
+          <button type="button" className="icon-button small" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1 / 1.5)}>
+            <Icon name="plus" size={14} />
+          </button>
+          <button type="button" className="ghost small" onClick={() => setView(fitView(shown.ranges, duration))} title="Frame the clip">
+            <Icon name="fit" size={13} /> Fit
+          </button>
+        </div>
       </header>
+      <div className="timeline-body">
+      <div className="lane-labels" aria-hidden="true">
+        <span style={{ height: 18 }} />
+        <span style={{ height: 64 }}>Audio</span>
+        <span style={{ height: 6, fontSize: 0 }} />
+        <span style={{ height: 20 }}>Captions</span>
+        <span style={{ height: 18 }}>Text</span>
+        <span style={{ height: 18 }}>Zoom</span>
+        {shown.tracking?.enabled && <span style={{ height: 18 }}>Faces</span>}
+      </div>
       <div className="track" ref={trackRef} onWheel={onWheel} onPointerDown={onTrackPointerDown}>
         <Ruler view={view} width={width} />
         <div className="lane wave-lane">
@@ -141,7 +174,7 @@ function TimelineView() {
             </div>
           ))}
         </div>
-        <div className="lane speech-lane" title="Speech detected by VAD">
+        <div className="lane speech-lane" title="Where someone is speaking">
           {speech
             .filter((s) => s.end > view.start && s.start < view.end)
             .map((s, i) => (
@@ -155,13 +188,15 @@ function TimelineView() {
               <span
                 key={`${page.start}-${page.words[0].text}`}
                 style={{ left: x(page.start), width: Math.max(2, x(page.end) - x(page.start)) }}
+                title={page.words.map((w) => w.text).join(" ")}
                 onPointerDown={(event) => {
                   event.stopPropagation();
                   seek(page.start);
                   selectWord(shown.captions.words.indexOf(page.words[0]));
                 }}
               >
-                {page.words.map((w) => w.text).join(" ")}
+                {/* Text only where a word or two can actually be read. */}
+                {x(page.end) - x(page.start) >= 34 ? page.words.map((w) => w.text).join(" ") : null}
               </span>
             ))}
         </div>
@@ -236,6 +271,7 @@ function TimelineView() {
           </div>
         )}
         <div className="playhead" style={{ left: x(playhead) }} />
+      </div>
       </div>
     </section>
   );

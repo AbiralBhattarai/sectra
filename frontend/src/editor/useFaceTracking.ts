@@ -111,7 +111,9 @@ export function useFaceTracking() {
 
   const streamer = useEditor((s) => s.edl?.facecam != null);
   const checked = (tracking?.enabled === true && !streamer) || state?.status === "tracking";
-  return { checked, state, toggle, stop };
+  /** Run the tracking job again after it failed. */
+  const retry = () => void start();
+  return { checked, state, toggle, stop, retry };
 }
 
 export const withoutTracking = (e: Edl): Edl =>

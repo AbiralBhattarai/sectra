@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "montserrat",
+        "createdAt": "2026-11-24T18:44:23.582Z",
+        "reason": "Caption/overlay font shared with the libass renderer (assets/fonts, ASS_SIZE_PER_EM); preview must match export"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-24T18:44:23.743Z",
+        "reason": "Claude's choice for an Operate-mode editor UI, where operate.md permits a familiar sans; recorded in DESIGN.md"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-11-24T18:44:23.880Z",
+        "reason": "Claude's choice: tabular timecodes in the editor UI; recorded in DESIGN.md"
+      }
+    ]
+  }
+}
