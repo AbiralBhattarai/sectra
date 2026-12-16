@@ -4,22 +4,22 @@ from pathlib import Path
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.prompts.story_prompt import META_SCHEMA, MOODS_SCHEMA
-from src.application.services.story_clip_service import AnalysisRouter, StoryClipService
-from src.application.services.story_composition_service import StoryCompositionService
-from src.application.services.story_narration_service import StoryNarrationService
-from src.application.services.story_service import StoryService
-from src.domain.enums.emotion_enum import Emotion
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.enums.video_kind_enum import VideoKind
-from src.domain.exceptions import AppValidationException, LLMException
-from src.domain.models.character import LipSync, MouthCue
-from src.domain.models.job import Job
-from src.domain.models.media import MediaInfo
-from src.domain.models.story import StorySpec
-from src.domain.models.video import Video
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.prompts.story_prompt import META_SCHEMA, MOODS_SCHEMA
+from sectra.application.services.story_clip_service import AnalysisRouter, StoryClipService
+from sectra.application.services.story_composition_service import StoryCompositionService
+from sectra.application.services.story_narration_service import StoryNarrationService
+from sectra.application.services.story_service import StoryService
+from sectra.domain.enums.emotion_enum import Emotion
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.enums.video_kind_enum import VideoKind
+from sectra.domain.exceptions import AppValidationException, LLMException
+from sectra.domain.models.character import LipSync, MouthCue
+from sectra.domain.models.job import Job
+from sectra.domain.models.media import MediaInfo
+from sectra.domain.models.story import StorySpec
+from sectra.domain.models.video import Video
 from tests.unit.fakes import Fakes
 from tests.unit.test_highlight_analysis_service import InMemoryClipRepository
 from tests.unit.transcript_builders import seg, transcript

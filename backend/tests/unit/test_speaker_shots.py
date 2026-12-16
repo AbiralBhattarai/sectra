@@ -1,8 +1,8 @@
 import pytest
 
-from src.domain.models.face_track import FaceTrack
-from src.domain.models.speech import TimeSpan
-from src.domain.services.speaker_shots import build_shots
+from sectra.domain.models.face_track import FaceTrack
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.services.speaker_shots import build_shots
 
 SPAN = TimeSpan(start=100, end=110)
 FPS = 10  # small frame rate keeps the score lists readable

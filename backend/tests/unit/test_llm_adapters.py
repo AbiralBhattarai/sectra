@@ -7,12 +7,12 @@ import pytest
 from anthropic import AsyncAnthropic
 from openai import AsyncOpenAI
 
-from src.adapters.output.llm.anthropic_adapter import AnthropicLLMAdapter
-from src.adapters.output.llm.openai_compat_adapter import (
+from sectra.adapters.output.llm.anthropic_adapter import AnthropicLLMAdapter
+from sectra.adapters.output.llm.openai_compat_adapter import (
     OpenAICompatLLMAdapter,
     parse_json_object,
 )
-from src.domain.exceptions import InvalidLLMOutputException, LLMException
+from sectra.domain.exceptions import InvalidLLMOutputException, LLMException
 
 SCHEMA = {"type": "object", "properties": {"clips": {"type": "array"}}, "required": ["clips"]}
 

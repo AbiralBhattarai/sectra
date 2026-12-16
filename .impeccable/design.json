@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T21:28:46Z",
+  "title": "Design System: Sectra",
+  "extensions": {
+    "colorMeta": {
+      "stage": { "role": "neutral", "displayName": "Stage", "canonical": "#0a0a0b", "tonalRamp": ["#0a0a0b", "#141416", "#1c1c1f", "#232327", "#36363c", "#5a5a62", "#9a9aa2", "#e8e8ea"] },
+      "chrome": { "role": "neutral", "displayName": "Chrome", "canonical": "#141416", "tonalRamp": ["#0a0a0b", "#141416", "#1c1c1f", "#232327", "#36363c", "#5a5a62", "#9a9aa2", "#e8e8ea"] },
+      "raised": { "role": "neutral", "displayName": "Raised", "canonical": "#1c1c1f" },
+      "raised-2": { "role": "neutral", "displayName": "Raised 2", "canonical": "#232327" },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#26262a" },
+      "line-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "#36363c" },
+      "ink": { "role": "neutral", "displayName": "Ink 94", "canonical": "rgb(255 255 255 / 94%)" },
+      "ink-2": { "role": "neutral", "displayName": "Ink 66", "canonical": "rgb(255 255 255 / 66%)" },
+      "ink-3": { "role": "neutral", "displayName": "Ink 50", "canonical": "rgb(255 255 255 / 50%)" },
+      "primary-white": { "role": "primary", "displayName": "Signal White", "canonical": "#ffffff" },
+      "primary-white-hover": { "role": "primary", "displayName": "Bone", "canonical": "#e8e8e8" },
+      "c-text": { "role": "secondary", "displayName": "Amber (text items)", "canonical": "#f5b544", "tonalRamp": ["#3a2507", "#5c3b0c", "#845613", "#ad731c", "#d69328", "#f5b544", "#f8cd80", "#fbe6c0"] },
+      "c-sticker": { "role": "secondary", "displayName": "Rose (stickers)", "canonical": "#f06a8a", "tonalRamp": ["#3a0e18", "#5c1626", "#842238", "#ad3150", "#d6476b", "#f06a8a", "#f59bb0", "#facdd8"] },
+      "c-overlay": { "role": "secondary", "displayName": "Lagoon Teal (overlays)", "canonical": "#3fc7c0", "tonalRamp": ["#0b2e2c", "#124846", "#1b6764", "#248784", "#2fa7a2", "#3fc7c0", "#86dcd8", "#c6eeec"] },
+      "c-audio": { "role": "secondary", "displayName": "Leaf Green (audio)", "canonical": "#5bd17a", "tonalRamp": ["#0f2e17", "#184825", "#236836", "#2f8a48", "#41ad5e", "#5bd17a", "#95e2a8", "#ccf1d5"] },
+      "c-voice": { "role": "secondary", "displayName": "Lilac (voice)", "canonical": "#a58bfa", "tonalRamp": ["#1e1540", "#2f2163", "#44318a", "#5c45b0", "#7c63d6", "#a58bfa", "#c4b4fc", "#e3dafe"] },
+      "danger": { "role": "tertiary", "displayName": "Signal Red", "canonical": "#ff6b63" },
+      "ok": { "role": "tertiary", "displayName": "OK Green", "canonical": "#5bd17a" },
+      "caption-highlight": { "role": "tertiary", "displayName": "Caption Yellow (in-frame only)", "canonical": "#ffe14d" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Library panel titles (18px); empty-editor heading at 20px." },
+      "title": { "displayName": "Title", "purpose": "Sheet and drawer heads; brand word at 700." },
+      "body": { "displayName": "Body", "purpose": "Default chrome text." },
+      "label": { "displayName": "Label", "purpose": "Sheet section heads in Ink 66, hints, fields, sliders, pill labels." },
+      "micro": { "displayName": "Micro", "purpose": "Ruler ticks, dock labels, badges, caption times; tabular numerals." },
+      "frame-title": { "displayName": "In-frame Title", "purpose": "Title overlay, Montserrat 800 on a 70% black box; matches libass." },
+      "frame-label": { "displayName": "In-frame Label", "purpose": "Label overlay, Montserrat 600 with a soft shadow." },
+      "caption-bold": { "displayName": "Bold Highlight Caption", "purpose": "Uppercase, 0.9cqmin black stroke, active word Caption Yellow." },
+      "caption-clean": { "displayName": "Clean / Boxed Caption", "purpose": "Bottom captions, shadowed or on a 65% black box." }
+    },
+    "shadows": [
+      { "name": "frame-drop", "value": "0 18px 50px rgb(0 0 0 / 60%)", "purpose": "The preview frame on the stage." },
+      { "name": "card-lift", "value": "0 12px 28px rgb(0 0 0 / 55%)", "purpose": "Clip thumbnail on hover, with a 2px rise." },
+      { "name": "toast", "value": "0 8px 24px rgb(0 0 0 / 45%)", "purpose": "The white toast pill." },
+      { "name": "selected-ring", "value": "0 0 0 2px var(--chrome), 0 0 0 3.5px #fff", "purpose": "Selected look swatch, Export pill while its sheet is open; clip cards use stage + 4px." },
+      { "name": "timeline-selected", "value": "0 0 0 2px #fff", "purpose": "Selected filmstrip clip or pill." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Sheet/drawer entry, card lift, toast, clip Open reveal." },
+      { "name": "control", "value": "120ms", "purpose": "Button background, border and opacity changes." },
+      { "name": "panel-in", "value": "240ms, 16px slide from the panel's edge", "purpose": "Right sheet and left drawer." },
+      { "name": "reduced-motion", "value": "animation/transition-duration 1ms", "purpose": "prefers-reduced-motion: reduce collapses all motion." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Export Pill",
+      "kind": "button",
+      "refersTo": "button-export",
+      "description": "The one white filled primary action per view.",
+      "html": "<button class=\"ds-export\">Export</button>",
+      "css": ".ds-export { background: #fff; color: #0a0a0b; border: 0; border-radius: 999px; padding: 8px 18px; font: 650 14px system-ui, sans-serif; cursor: pointer; transition: background 120ms; } .ds-export:hover { background: #e8e8e8; } .ds-export:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px #141416; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Graphite secondary action.",
+      "html": "<button class=\"ds-btn\">Find clips again</button>",
+      "css": ".ds-btn { background: #1c1c1f; color: rgb(255 255 255 / 94%); border: 1px solid #36363c; border-radius: 8px; padding: 7px 12px; font: 14px system-ui, sans-serif; cursor: pointer; transition: background 120ms, border-color 120ms; } .ds-btn:hover { background: #232327; border-color: #48484f; } .ds-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Stage-filled field with a strong hairline.",
+      "html": "<input class=\"ds-input\" placeholder=\"Paste video URLs, one per line\">",
+      "css": ".ds-input { background: #0a0a0b; color: rgb(255 255 255 / 94%); border: 1px solid #36363c; border-radius: 8px; padding: 7px 10px; font: 14px system-ui, sans-serif; width: 260px; } .ds-input::placeholder { color: rgb(255 255 255 / 50%); } .ds-input:focus { border-color: rgb(255 255 255 / 55%); outline: none; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Top-bar pill tabs with tabular counts.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab on\">Clipper <span>12</span></button><button class=\"ds-tab\">Narrator <span>4</span></button><button class=\"ds-tab\">Editor</button></nav>",
+      "css": ".ds-tabs { display: flex; gap: 2px; background: #141416; padding: 8px; } .ds-tab { background: none; border: 0; color: rgb(255 255 255 / 66%); padding: 7px 12px; border-radius: 999px; font: 550 14px system-ui, sans-serif; cursor: pointer; } .ds-tab span { color: rgb(255 255 255 / 50%); font-size: 12px; font-variant-numeric: tabular-nums; } .ds-tab:hover { background: #1c1c1f; color: rgb(255 255 255 / 94%); } .ds-tab.on { background: #232327; color: rgb(255 255 255 / 94%); } .ds-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill choice; white when on.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">0.5x</button><button class=\"ds-chip\">1x</button><button class=\"ds-chip\">2x</button></div>",
+      "css": ".ds-chips { display: flex; gap: 6px; } .ds-chip { display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 999px; border: 1px solid #36363c; background: #1c1c1f; color: rgb(255 255 255 / 94%); font: 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; } .ds-chip:hover { background: #232327; } .ds-chip.on { background: #fff; color: #0a0a0b; border-color: #fff; } .ds-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Timeline Pills",
+      "kind": "custom",
+      "refersTo": "timeline-pill",
+      "description": "Lane pills colour-coded by item type, under the fixed white playhead.",
+      "html": "<div class=\"ds-lanes\"><div class=\"ds-pill\" style=\"--c:#f5b544;left:20px;width:150px\">Title</div><div class=\"ds-pill\" style=\"--c:#3fc7c0;left:60px;width:120px;top:34px\">Overlay</div><div class=\"ds-pill\" style=\"--c:#5bd17a;left:0;width:300px;top:68px\">Track 07</div><div class=\"ds-playhead\"></div></div>",
+      "css": ".ds-lanes { position: relative; width: 320px; height: 100px; background: #141416; } .ds-pill { position: absolute; top: 0; height: 28px; display: flex; align-items: center; padding: 0 8px; border-radius: 8px; font: 600 12px system-ui, sans-serif; background: color-mix(in srgb, var(--c) 26%, #141416); color: color-mix(in srgb, var(--c) 30%, #fff); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); cursor: pointer; } .ds-pill:hover { box-shadow: 0 0 0 1px rgb(255 255 255 / 30%); } .ds-pill:focus-visible, .ds-pill.selected { box-shadow: 0 0 0 2px #fff; } .ds-playhead { position: absolute; left: 160px; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 40%); }"
+    },
+    {
+      "name": "Dock Tool",
+      "kind": "custom",
+      "refersTo": "dock-tool",
+      "description": "Icon-over-label tool in the 76px bottom dock; own 1.75px round-cap icons.",
+      "html": "<div class=\"ds-dock\"><button class=\"ds-tool on\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.2 16.5a8.5 8.5 0 1 1 15.6 0\"/><path d=\"m12 13 4-4.5\"/><circle cx=\"12\" cy=\"13\" r=\"1.3\" fill=\"currentColor\" stroke=\"none\"/></svg>Speed</button><button class=\"ds-tool\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v18\"/><path d=\"M8.5 7H5a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 5 17h3.5M15.5 7H19a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 19 17h-3.5\"/></svg>Split</button></div>",
+      "css": ".ds-dock { display: flex; gap: 2px; height: 76px; align-items: center; padding: 0 10px; background: #141416; border-top: 1px solid #26262a; } .ds-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 74px; height: 64px; background: none; border: 0; border-radius: 12px; color: rgb(255 255 255 / 66%); font: 11.5px system-ui, sans-serif; cursor: pointer; } .ds-tool:hover { background: #1c1c1f; color: rgb(255 255 255 / 94%); } .ds-tool.on { background: #232327; color: rgb(255 255 255 / 94%); } .ds-tool:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Slider Row",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sheet slider: label, hairline track with white thumb, tabular value.",
+      "html": "<label class=\"ds-slider\"><span>Brightness</span><input type=\"range\" min=\"-100\" max=\"100\" value=\"12\"><b>12</b></label>",
+      "css": ".ds-slider { display: grid; grid-template-columns: 84px 1fr 46px; align-items: center; gap: 10px; width: 300px; font: 12.5px system-ui, sans-serif; color: rgb(255 255 255 / 94%); } .ds-slider span { color: rgb(255 255 255 / 66%); } .ds-slider b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; } .ds-slider input { appearance: none; background: none; height: 20px; margin: 0; } .ds-slider input::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: #36363c; } .ds-slider input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; margin-top: -5.5px; box-shadow: 0 1px 4px rgb(0 0 0 / 50%); } .ds-slider input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Still Playhead",
+    "overview": "The playhead stands still and the film moves under it. Sectra's editor is a dark cutting room translated from a phone editor's conventions to the desktop: one fixed centre playhead over a thumbnail filmstrip, pill lanes beneath it, a bottom dock whose tools swap to the selected item's, a right sheet per tool and a left media drawer. It refuses the tiled NLE pane grid; only one panel opens at a time.\n\nThe chrome recedes so footage reads true. Everything outside the frame is near-black and graphite, white type at three opacities, hairline borders. Colour appears only to say what kind of item a lane pill is. White is the one emphasis: the selection frame, the playhead, trim handles, and a single filled Export pill. Dense and quiet, built for daily repeat use.\n\nInside the frame is a different contract: it must match the ffmpeg/libass render pixel for pixel, so in-frame type is Montserrat sized in container units and laid out at export resolution.",
+    "keyCharacteristics": [
+      "Near-black stage, graphite chrome, white type at three opacities.",
+      "Colour marks item type only (text, sticker, overlay, audio, voice).",
+      "One white filled primary pill per view.",
+      "Fixed centre playhead; the film moves, not the cursor.",
+      "system-ui chrome; Montserrat only in the frame.",
+      "Own 24px icon set, 1.75px round-cap strokes."
+    ],
+    "rules": [
+      { "name": "The Type-Only Colour Rule", "body": "A hue from the item-type set appears only where it identifies that item type. Status uses red and green; everything else is white or grey.", "section": "colors" },
+      { "name": "The One White Pill Rule", "body": "Each view has one white filled primary action (Export in the editor, Add / Create in the library form, the render button in the Export sheet). Secondary actions are graphite. Elsewhere white fill only marks state (an on chip, a cut with a transition) or the timeline's own \"+\" at the film's end.", "section": "colors" },
+      { "name": "The Two Worlds Rule", "body": "Chrome never uses Montserrat; in-frame text never uses system-ui. The only chrome use of Montserrat is the text-style picker, which previews in-frame type.", "section": "typography" },
+      { "name": "The Export-Pixel Rule", "body": "In-frame text is laid out at the export's pixel size inside a layer that is then scaled to fit the preview (scale = fit), so line breaks match libass. Sizes are in cqmin, wrap width is 86cqw (libass's 7% margins), title boxes use content-box padding. Outlines inside the scaled layer multiply by `--screen-px` to stay 1.5 screen pixels.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "Every timecode, duration, count, score, tick and slider value uses tabular numerals.", "section": "typography" },
+      { "name": "The Still Playhead Rule", "body": "The playhead is fixed at the timeline's centre across every lane. Scrubbing moves the film; ctrl+wheel zooms it.", "section": "layout" },
+      { "name": "The One Panel Rule", "body": "Tools open the right sheet and media opens the left drawer; never a floating inspector, never all panes at once.", "section": "layout" },
+      { "name": "The Flat Chrome Rule", "body": "Chrome surfaces never cast shadows; depth comes from tone. Selection is a white ring, not a glow.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** keep footage on the stage black (#0a0a0b) and chrome on graphite (#141416).",
+      "**Do** use Ink 94 / 66 / 50 for text hierarchy instead of new greys.",
+      "**Do** colour a timeline pill by its item type and nothing else.",
+      "**Do** keep one white filled primary action per view.",
+      "**Do** size in-frame text in cqmin with Montserrat, inside the export-sized scaled layer.",
+      "**Do** use tabular numerals for all numbers.",
+      "**Do** draw new icons on the 24px grid with 1.75px round-cap strokes.",
+      "**Do** honour reduced motion: animations and transitions collapse to 1ms."
+    ],
+    "donts": [
+      "**Don't** use Instagram or Meta names, logos, icons or artwork.",
+      "**Don't** use an item-type hue for status, emphasis or decoration.",
+      "**Don't** open more than one tool panel, or tile bin / viewer / inspector / timeline at once.",
+      "**Don't** move the playhead to scrub; move the film.",
+      "**Don't** use Montserrat in the chrome or system-ui in the frame.",
+      "**Don't** put shadows on chrome surfaces."
+    ]
+  }
+}

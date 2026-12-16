@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from src.adapters.output.stt.faster_whisper_adapter import FasterWhisperAdapter
-from src.adapters.output.vad.silero_onnx_adapter import SileroOnnxAdapter
-from src.domain.models.speech import TimeSpan
-from src.domain.services.speech_detection import speech_segments
+from sectra.adapters.output.stt.faster_whisper_adapter import FasterWhisperAdapter
+from sectra.adapters.output.vad.silero_onnx_adapter import SileroOnnxAdapter
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.services.speech_detection import speech_segments
 
 MODEL = Path(__file__).parents[2] / "models" / "silero_vad.onnx"
 SENTENCE = "The quick brown fox jumps over the lazy dog."

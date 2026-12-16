@@ -11,8 +11,8 @@ captioned MP4. Everything runs in `docker compose`.
 
 | Service    | Entrypoint                          | Port (host) |
 | ---------- | ----------------------------------- | ----------- |
-| `api`      | `src.api_main:create_app` (factory) | 8000        |
-| `worker`   | `python -m src.worker_main`         | —           |
+| `api`      | `sectra.api_main:create_app` (factory) | 8000     |
+| `worker`   | `python -m sectra.worker_main`      | —           |
 | `web`      | Vite dev server (`frontend/`)       | 5173        |
 | `postgres` | —                                   | 5433        |
 | `redis`    | —                                   | 6380        |
@@ -26,7 +26,7 @@ Hexagonal, modelled on `~/Documents/veel/Reva`. **Dependency rule: adapters →
 application → ports → domain.** The domain imports nothing outward.
 
 ```
-backend/src/
+backend/sectra/
 ├── api_main.py / worker_main.py   # entrypoints
 ├── domain/        # models, enums, services (pure logic), exceptions
 ├── ports/         # Protocols: input/ (use cases), output/ (repos, queue, progress, providers)
@@ -38,9 +38,9 @@ backend/src/
 └── utils/
 ```
 
-ruff `TID251` bans importing `src.adapters` outside composition roots
-(`config/container.py`, `config/worker_container.py`, the two entrypoints,
-`alembic/`). Adapters may import each other. **Add to `per-file-ignores` rather
+ruff `TID251` bans importing `sectra.adapters` outside composition roots
+(`config/container.py`, `config/worker_container.py`, `config/engine_container.py`,
+the entrypoints, `alembic/`). Adapters may import each other. **Add to `per-file-ignores` rather
 than working around the rule.**
 
 ## Jobs
@@ -71,7 +71,7 @@ than working around the rule.**
 
 ## Pipeline (so far)
 
-`INGEST` (yt-dlp, URL only) → `NORMALIZE` → `PREPARE` → `VAD` → `TRANSCRIBE` →
+`INGEST` (yt-dlp, URL only; only with `TRANSCRIPT_FIRST=false`, see below) → `NORMALIZE` → `PREPARE` → `VAD` → `TRANSCRIBE` →
 `ANALYZE`; `JobType.next_stage` chains
 them, and the dispatcher queues the next stage / marks the video `ready` or
 `failed`. Uploads skip `INGEST` (the API streams the raw request body — no
@@ -84,6 +84,38 @@ any more: encoding one took ~1 h on a 6 h video), `audio.wav`
 (16 kHz mono), `peaks.json` (20/s, 0..1), `thumbnail.jpg`, `speech.json` (VAD
 segments), `transcript.json` (segments → words, seconds on the source timeline).
 Sizing rules are pure functions in `domain/services/media_rules.py`.
+
+Transcript-first (URLs, `TRANSCRIPT_FIRST=true`, the default; uploads unchanged):
+- `PROBE` → (`ANALYZE` | `INGEST_AUDIO` → `VAD` → `TRANSCRIBE` → `ANALYZE`) →
+  `FETCH_SEGMENTS`; all three new stages are on `jobs:ingest`. Code:
+  `application/services/transcript_first_service.py`.
+- **Handlers can route:** a `StageHandler` returns a `JobType` (queue that next),
+  `STOP` (mark the video ready) or None (the type's `next_stage`). PROBE picks
+  ANALYZE/INGEST_AUDIO; ANALYZE returns FETCH_SEGMENTS for segmented videos and skips
+  the autopilot hand-on, which FETCH_SEGMENTS does once the footage is on disk.
+- PROBE: `extract_info(download=False)`, title/duration/thumbnail, and captions
+  (`yt_dlp_adapter.choose_captions`): uploaded captions only in the **spoken** language
+  (never a translation), else the automatic `*-orig` track; json3 before vtt.
+  `captions_to_transcript.parse_captions` (pure) makes `transcript.json` + a
+  `speech.json` from the words; fewer than 20 words ⇒ the audio path. The caption path
+  has no `peaks.json` (no ‼ marks; auto zoom skips loudness).
+- Automatic captions have no punctuation: segments also break on any ≥ 0.2 s pause once
+  6 s long (max 12 s), and a word-timed word ends when it could have been said, not at
+  the next word (so pauses exist). Checked on real YouTube json3 and vtt.
+- `Video.footage` = `full` | `segments`. Segments are `media_assets` rows
+  (`kind=segment`, `source_start/end`, `file` relative to the data dir) at
+  `videos/<id>/segments/<asset>.mp4` + `.wav`: each clip's footprint ± `SEGMENT_PAD_SECONDS`
+  (20), merged within 10 s, normalised like `source.mp4`. `segment_planning` fetches only
+  spans no **single** segment covers (a clip never straddles two files).
+- `FootageResolver.locate(video, start, end)` → `Footage(video, audio, offset)`: source t
+  is at `t - offset` in that file. Export (always the timeline path for segmented videos;
+  `assign_footage` sets each speed piece's file/offset), tracking (local span, shots back
+  in source time) and the Studio (`/api/videos/{id}/footage` via `preview/footage.ts`, the item's offset
+  on every `currentTime`) all go through it. Missing footage ⇒ `FootageMissingException`
+  (422) at request time; `POST /api/videos/{id}/segments {start,end}` / MCP
+  `fetch_footage` queue an extra FETCH_SEGMENTS (`payload.spans`, no pad, no hand-on).
+- yt-dlp sections: `download_range_func` + `force_keyframes_at_cuts`; the file starts at
+  0. On a host without Deno, YouTube is throttled to a crawl (a 10 s section took > 4 min).
 
 Speech → text:
 - `SileroOnnxAdapter` only yields per-frame probabilities (32 ms frames, v5+
@@ -115,10 +147,14 @@ Speech → text:
 
 - yt-dlp's `format_sort` `res:1080` uses the **shorter side**, so portrait videos
   are capped correctly. YouTube needs a JS runtime: the worker image ships Deno.
-- Dependency groups: the API image installs only main deps; the worker adds
-  `--group worker` (yt-dlp, numpy) and apt `ffmpeg`. Locally `uv sync` installs
-  every group (`default-groups`). Never import worker-only libs outside
-  adapters that only `worker_container.py` builds.
+- Packaging: `backend/` is the installable `sectra` package. Main deps = the headless
+  engine (yt-dlp, numpy, onnxruntime, faster-whisper, …). Extras: `server` (FastAPI,
+  uvicorn, asyncpg, redis) and `post` (playwright). The dev group pulls in
+  `sectra-mcp[server,post]` (the distribution is `sectra-mcp`: `sectra` on PyPI belongs to someone else; the import package stays `sectra`). The API image installs `--extra server` and skips the ML
+  packages with `--no-install-package`; the worker installs everything plus apt
+  `ffmpeg`. Never import worker-only libs outside adapters that only
+  `worker_container.py` builds, and never import redis/fastapi outside the server
+  composition (`container._redis_infrastructure` imports redis lazily).
 - ffmpeg runs as an async subprocess under the shared ffmpeg semaphore; it's
   killed if the job task is cancelled. Progress comes from `-progress pipe:1`.
 
@@ -181,7 +217,7 @@ Export (EXPORT job, `jobs:render` stream):
   `/api/exports/<job_id>/{video,subtitles}`. No exports table.
 - `domain/services/render_planning.plan_render` resolves the EDL to output
   pixels/time (`framing`, `caption_pages`, `edl_timing` are exact ports of the
-  frontend's `crop.ts`, `captions.ts`, `edlOps.ts` — tests mirror the TS cases).
+  frontend's `studio/model/framing.ts` and `captions.ts`; `edl_timing` was the old editor's `edlOps.ts` — tests mirror the TS cases).
 - `adapters/output/renderer/`: `ass_builder` (captions + overlays for libass),
   `srt_builder`, `ffmpeg_command` (one `-ss/-t` input per range → concat → crop →
   scale → subtitles; music `-stream_loop`ed, `sidechaincompress`ed by the voice).
@@ -197,7 +233,7 @@ Export (EXPORT job, `jobs:render` stream):
 Zoom-ins:
 - `Edl.zooms` (source time, sorted, non-overlapping): `scale` 1–2 over the framed picture,
   centred on the crop (so on the tracked face); `ramp` 0 = hard punch-in, > 0 = linear push.
-  Ignored with `split_screen`. `framing.zoom_at` ≡ `crop.ts zoomAt` (mirrored tests).
+  Ignored with `split_screen`. `framing.zoom_at` ≡ `framing.ts zoomAt` (mirrored tests).
 - Render: `RenderPlan.zooms` (output time) → after `crop,scale=W:H` the pane gets
   `scale=w='2*trunc(W*Z(t)/2)':…:eval=frame,crop=W:H` with `Z(t)` written flat (one
   `gte*lt` term per zoom, `clip()` ramp for pushes). `subtitles=` comes after, so captions
@@ -225,14 +261,18 @@ Automatic edit → outbox (`AUTO_ZOOM`, `AUTO_TRACK`, `AUTO_EXPORT`):
   top 20 (by rubric) go to the head-to-head ranking (context size); the rest follow in rubric
   order and are never scored above a ranked clip.
 
-Poster (`poster/`, host only, like `whisper-server/`):
-- Own uv project (`cd poster && uv run pytest`). Playwright with the installed Chrome
-  (`BROWSER_CHANNEL=chrome`), one persistent profile per platform in `poster/profiles/`
-  (gitignored — logged-in sessions).
-- `uv run poster login <platform>` opens **plain Chrome** (not Playwright-driven) on that
-  profile for a by-hand login; `poster serve [--dry-run]` (`make poster`) posts Post-button
-  clips right away; `poster run [--dry-run] [--once]` (`make poster-schedule`) posts the
-  automatic outbox on schedule; `poster status`.
+Poster (`sectra/poster/`, script `sectra-poster`, host only — it drives your Chrome):
+- Part of the backend package (`[post]` extra = playwright); tests in `tests/poster/`.
+  `poster/` at the repo root only keeps `.env`, `profiles/` (gitignored — logged-in
+  sessions), `logs/` and `state.json`; `config._root()` uses it when present, else
+  `POSTER_HOME`, else `SECTRA_HOME/poster`. Playwright with the installed Chrome
+  (`BROWSER_CHANNEL=chrome`), one persistent profile per platform.
+- `sectra-poster login <platform>` opens **plain Chrome** (not Playwright-driven) on that
+  profile for a by-hand login; `sectra-poster serve [--dry-run]` (`make poster`) posts
+  Post-button clips right away; `sectra-poster run [--dry-run] [--once]`
+  (`make poster-schedule`) posts the automatic outbox on schedule; `sectra-poster status`.
+- Sidecars carry `aspect`: only 9:16 is a YouTube Short (`#Shorts` tag, 180 s limit); other
+  shapes post to YouTube as normal videos (`video_info.SHORT_FORM_ONLY`).
 - Platforms: youtube, tiktok, instagram, **x**, facebook (`PLATFORMS` in `poster/.env`;
   default the first four). X text is cut to 280 chars (`platforms/x.py fit_text`).
 - **Post button**: `POST /api/clips/{id}/post` = an EXPORT with `outbox_rank=0` plus
@@ -278,7 +318,7 @@ Face tracking (TRACK job, `jobs:tracking` stream):
 - `Edl.tracking.shots` are source time with x/y only; **zoom is shared** (`edl.crop.scale`)
   so the crop size never changes and the render switches position with a step
   expression in the crop filter (`RenderPlan.crop_moves`) — no extra inputs.
-  `framing.crop_at` ≡ `crop.ts cropAt`. Tracking on ⇒ `split_screen` is ignored.
+  `framing.crop_at` ≡ `framing.ts cropAt`. Tracking on ⇒ `split_screen` is ignored.
 - The first shot starts **exactly** at `span.start` (other shot times are rounded to ms)
   and the span start is rounded to ms; `edl_rules` allows 1 ms. (A rounded first shot vs
   an unrounded span once made every autosave of a tracked clip 422.)
@@ -288,7 +328,7 @@ Face tracking (TRACK job, `jobs:tracking` stream):
 Streamer mode (`Edl.facecam`):
 - `Facecam(x, y, scale)` = the source window (4:3, centre + zoom) shown in a fixed box at
   the bottom right: 40% of the frame's shorter side wide, 4% inset (`framing.pip_box` ≡
-  `crop.ts pipBox`, `facecam_window` ≡ `facecamWindow`, mirrored tests). Main frame =
+  `framing.ts pipBox`, `facecam_window` ≡ `facecamWindow`, mirrored tests). Main frame =
   the normal `crop` (gameplay); zooms apply to it only.
 - Facecam set ⇒ split and tracking are ignored (`tracking_on` is false); the toolbar keeps
   the three exclusive. Render: `[cut]split=2[main][cam]` → gameplay pane, `crop,scale`
@@ -303,6 +343,18 @@ The UI has two tabs: **Clipper** (everything above) and **Narrator**. A story is
 with `kind = "story"` and `story: StorySpec` (JSONB, migration `0007`); its `source.mp4`
 is *built*, then it joins the clipping pipeline, so the editor/render/outbox/poster are
 shared. The frontend filters `GET /api/videos` by `kind` per tab.
+
+Standalone edits (`kind = "edit"`, `edit_project_service.py`): an upload with `?kind=edit`
+(MCP `new_edit`) runs NORMALIZE → PREPARE → VAD → TRANSCRIBE → ANALYZE like any upload;
+a URL (`POST /api/videos {kind: "edit"}`) runs PROBE first, which keeps the platform's
+captions as `transcript.json` and routes to INGEST (whole video, `footage` stays full);
+PREPARE then goes straight to ANALYZE when a transcript exists (no STT),
+but PREPARE (wrapped by `after_prepare`) makes **one** clip of the whole file in the frame
+closest to its shape (`frame_for`), captions style `none`, so the Studio can open it while
+it transcribes; ANALYZE (`AnalysisRouter` → `add_words`) only puts the transcript's words
+on items that have none (compare-and-set, retried). No clip finding, no outbox; "find clips
+again" is refused. A silent upload fails NORMALIZE: silent footage goes in through the
+Media drawer.
 
 - Pipeline: `NARRATE` → `COMPOSE` → `PREPARE` → `VAD` → `TRANSCRIBE` → `ANALYZE`
   (`_NEXT_STAGE`; all on `jobs:analysis`). `AnalysisRouter` (the ANALYZE handler) sends
@@ -353,11 +405,130 @@ via yt-dlp or take an upload from `data/backgrounds/.incoming/<job_id>/`, re-enc
 its scratch file so Retry works. `GET /api/backgrounds` lists ready clips + unfinished jobs
 (`JobRepository.list_by_type`).
 
+## Headless engine + MCP (`sectra-mcp`, the PyPI package)
+
+- `sectra/mcp_main.py`:
+  - `sectra-mcp`: the stdio server
+  - `sectra-mcp --http`: streamable HTTP on `127.0.0.1:8765/mcp`
+  - `sectra-mcp models`: downloads every model
+  - `sectra-mcp doctor`: checks ffmpeg/libass, Deno, models and the LLM settings
+- `config/engine_container.py` builds the same `Container` + `WorkerContainer` in one
+  process with `QUEUE_BACKEND=memory`:
+  - SQLite at `SECTRA_HOME/sectra.db`
+  - data in `SECTRA_HOME/data`
+  - `SECTRA_HOME` defaults to `platformdirs.user_data_dir("sectra")`
+  - `engine_settings()` sets defaults only for keys that are absent from both the
+    environment and `.env`
+- `container.Infrastructure` = queue + progress + consumer factory:
+  - Redis streams/pub-sub for Docker
+  - `InProcessBroker`/`InProcessConsumer`/`InProcessProgressAdapter` for the engine
+- Crash recovery in the engine: on start, `JobRepository.list_unfinished()` is re-queued
+  with `JobScheduler.requeue` (attempts kept).
+- Persistence is dialect-neutral (`models.Json` = JSONB on Postgres / JSON on SQLite,
+  `UtcDateTime`; window function instead of `DISTINCT ON`):
+  - the engine creates tables with `ensure_schema` (create_all)
+  - Docker keeps alembic
+  - repository tests run on both dialects (`db_sessionmaker`; Postgres is skipped when
+    it is down)
+- `adapters/output/models/model_store.py`: the same sha256 pins as
+  `Dockerfile.worker`, plus Rhubarb's Windows/macOS zips. Light-ASD has no download
+  yet (it is built by Docker), so face tracking is unavailable headless until
+  `light_asd.onnx` is placed in the models folder. Copy it out of a built worker:
+  `docker compose cp worker:/opt/models/light_asd.onnx <SECTRA_HOME>/models/`.
+- Bundled assets: the wheel `force-include`s `../assets/{fonts,characters}` and the
+  music manifest as `sectra/assets/`. `config/paths.assets_dir()` falls back to the
+  repo's `assets/`.
+- MCP tools live in `adapters/input/mcp/server.py`:
+  - they call input ports only (`SectraPorts`), like the REST routers
+  - they return compact dicts
+  - `wait_for_job` follows a whole pipeline (until the video is ready/failed) with
+    progress notifications
+  - the MCP SDK is v2 (`mcp.server.mcpserver.MCPServer`; FastMCP is gone)
+  - tests use `mcp.Client(server)` in-process
+- Releases: `.github/workflows/publish.yml` (trusted publishing, no tokens). Tag `vX.Y.Z`
+  equal to `backend/pyproject.toml` `version` → PyPI; "Run workflow" → TestPyPI. The build
+  job lints, builds, refuses model/data files in the sdist and checks the wheel's assets.
+  `hatch_build.py` copies `../assets/*` into `sectra/assets/`; the sdist includes only the
+  package (it once swept in 180 MB of `backend/models/`).
+- ffmpeg filter option paths go through `ffmpeg_command.filter_path` (escaped and
+  single-quoted). Unescaped, a Windows drive's `C:` broke `subtitles=`.
+
+## Timeline (projects; replacing the EDL)
+
+- `domain/models/timeline.py` ≡ `frontend/src/studio/model/types.ts`. Project time places
+  items; footage-bound data (zooms, tracking shots, caption words) stays in **source time**
+  on each `VideoItem`. Keyframe `at` is seconds after the item's start.
+- Speed = `SpeedStep`s → constant-rate pieces (`timeline_timing.pieces`); preview and render
+  play the same pieces. The main track is ordered: every op ends in `relayout`, which puts
+  each clip `gap` seconds after the previous one (gap 0 = back to back; a transition
+  overlaps instead, and a clip with a gap > 0 loses its transition; the first never has
+  one). Gaps render black + silent (`timeline_command._gap`). `duration` = where the last
+  **picture** ends (main track, video layers, stickers, text; audio never lengthens it).
+- Free placement: `place_main`/`placeMain` drops a main clip at a time (refused over
+  another clip) and recomputes gaps; `close_gaps`/`closeGaps` packs it again (MCP
+  `move_item start=`, `close_gaps`). The Studio's `edit()`/`liveEdit()` run every change
+  through `ops.holdMain`, so trimming, cutting or deleting a clip never slides the others
+  (Python ops and MCP don't hold: there, deleting closes up). `setTransition` zeroes the gap.
+- `domain/services/timeline_layers.py` ≡ the layer half of `uiOps.ts` (`move_to_layer`,
+  `set_layer`, `extract_audio`, `place_footage` ≡ `dropMedia`'s footage branch). MCP:
+  `move_item track_id=<id|"new">`, `add_footage track_id=` (exact time on main / full frame
+  on a layer), `add_audio video_id= source_in= track_id=`, `set_layer`, `extract_audio`,
+  `set_captions x=`; `get_project` names each track's `layer` ("Video 2") and shows `gap`.
+- Pure ops in `timeline_ops.py` ≡ `studio/model/ops.ts`; `timing`, `keyframes`, `looks`
+  likewise. **Shared cases** in `frontend/src/studio/model/cases.json` run in both
+  `test_timeline_timing.py` and `model.test.ts` — add a case there, not in one suite.
+- `Clip.timeline` (nullable) + `Clip.version` (migration `0008`). Until a clip is edited as a
+  timeline it is derived from its EDL (`clip_project.project_of`, **deterministic** item
+  ids `<clip8>t000`/`i000` so an MCP agent can address them across reads); autopilot still
+  writes the EDL it starts from. `ClipRepository.save_timeline(id, t, version)` is
+  compare-and-set (returns None if someone saved first); `save()` never touches either.
+- `ProjectService` (`/api/clips/{id}/project` GET/PUT `{timeline, version}`, `…/undo`,
+  `…/redo`; MCP `get_project`/`put_timeline`/every edit tool): validates, saves with the
+  version, keeps an in-memory undo history per clip (100). A stale version →
+  `ConflictException` → 409. Templates: `templates/<name>.json` (footage stripped,
+  `domain/services/templates.py`), `/api/templates`, `…/project/template`.
+- Preview-only jobs on `jobs:preview`: `FRAME` (one PNG from the real renderer,
+  `/api/clips/{id}/frames?at=` → `/api/frames/{job}`; kept: 200) and `BEATS`
+  (`beat_detection.py`, pure: onset envelope → autocorrelation tempo with a 120 BPM prior →
+  phase grid; cached in `beats/<music-file|asset-id>.json`). `IMPORT_MEDIA` (`jobs:ingest`):
+  `/api/media/upload?filename=` (raw body) → `media/<id>.mp4|png|m4a` + a library
+  `media_assets` row (`video_id` null); audio gets beats on import. Items refer to it as
+  `asset_id`; stills are inputs with `-loop 1`.
+- `POST /api/videos/{id}/clips {start,end,title}` makes a hand-picked clip (≥ 1 s).
+  `PATCH /api/clips/{id}` sets title/caption/post_caption without an EDL.
+- Export: a clip with a timeline snapshots `timeline` in the EXPORT payload and renders via
+  `timeline_planning.plan_timeline` → `renderer/timeline_command.py`; otherwise the old EDL
+  path. `render_frame` = the same graph with output `-ss` + one frame (MCP preview).
+- Render graph: one `-ss/-t` input per speed piece (setpts + chained `atempo`), framing as
+  before in **item time**, look via `eq` + `colortemperature`, keyframed layers via
+  `rotate`/`scale eval=frame`/`overlay` expressions, `xfade`/`acrossfade` for transitions,
+  text animations in ASS (`build_timeline_ass`), ducked audio items through
+  `sidechaincompress`. The narrator's clock is `map_to_source(plan.character_map, t)`.
+
 ## Things that will bite you
 
+- **`rotate` with `c=none` smears:** it leaves the reused frame buffer unpainted, so a
+  keyframed rotation drew every earlier angle into the corners. Use `c=black@0`.
 - **Frame-evaluated zoom must centre by hand:** after `scale=…:eval=frame`, `crop`'s
   `iw/ih` (and its default centring) keep the configured size, so a plain `crop=W:H`
   cropped the **top-left**. `_zoom` writes `x/y` from `t` with the same factor as the scale.
+- **`xfade` needs one timebase:** after a concat the stream is AVTB while a fresh item is
+  1/fps, and xfade refused to configure. Main-track items end in
+  `format=yuv420p,setsar=1,fps=…,settb=AVTB`.
+- **One-frame grabs at the very end write nothing:** `-ss` exactly on the last frame's
+  time gives an empty output; `_frame_seek` seeks to the frame's middle (floor·fps − ¼).
+- **MCP SDK hides exception text:** anything but `ToolError` becomes a generic message.
+  `_SectraServer` turns `AppException`/`ValueError`/`TimeoutError`/`FileNotFoundError`
+  into `ToolError(f"{tool}: {cause}")` so agents see why an edit was refused.
+- **Never `loseContext()` the preview canvas:** a canvas keeps one WebGL context for life,
+  and StrictMode remounts reuse it, so the next `Compositor` couldn't compile a shader.
+  `dispose()` deletes its program/buffer/textures instead.
+- **Docker on Windows/macOS sends no file events into bind mounts:** Vite polls with
+  `VITE_POLL=1` and uvicorn `--reload` with `WATCHFILES_FORCE_POLLING` (both in compose);
+  without them the dev servers kept serving stale code.
+- **The MCP session manager runs in its own task** (`api_main` lifespan): entered in the
+  lifespan and left from another task, anyio refused ("exit cancel scope in a different
+  task"), which broke every API test that ran the lifespan.
 - **SSE and shutdown:** `/api/events` never ends, so uvicorn must run with
   `--timeout-graceful-shutdown` (set in compose and `Dockerfile.api`); without it
   every reload/stop hangs while a browser tab is open.
@@ -384,38 +555,73 @@ fakes in `tests/unit/fakes.py`. Media tests generate clips with the host's
 
 ## Frontend
 
-Editor (`frontend/src/editor/`, `timeline/`):
-- One zustand store (`editor/store.ts`) shared by the middle panel and the bottom
-  timeline; zundo tracks **only `edl`**. Every edit goes through `edit(fn)` = one
-  undo step, so drags (trim handles, crop pan, zoom slider) keep a local draft
-  and commit once on release.
-- Pure logic lives in `edlOps.ts`, `captions.ts`, `crop.ts` with vitest tests
-  (`docker compose exec web npx vitest run`). `captions.paginate` and
-  `crop.cropWindow` define what the export must reproduce — the backend renderer
-  has to port them exactly.
-- `Edl.split_screen` ("OmeTV split"): left half of the source over the right half;
-  `crop` frames each half identically (`crop_window(..., split=True)`). The preview's
-  bottom pane is a `<canvas>` drawn from the one `<video>` every frame — a second
-  `<video>` would drift. The render does `split → crop ×2 → vstack`.
-- Captions follow the ranges (`withRanges`): edited words that stay kept are
-  preserved; newly kept stretches are filled from the transcript.
-- `useAutosave` PUTs the EDL 800 ms after the last change, one request at a time,
-  and flushes when switching clips. The backend re-validates (`edl_rules.py`).
-- Caption presets size text in `cqmin` (fraction of the frame's shorter side) with
-  the bundled Montserrat files from `assets/fonts` (mounted at `/fonts`).
-- The timeline is custom (canvas waveform + lanes on one time→px scale), not
-  wavesurfer.js. `Timeline` only mounts `TimelineView` once the clip is loaded:
-  measuring the track (ResizeObserver) before it exists threw and — with no error
-  boundary — unmounted the whole app. Editor and timeline are now wrapped in
-  `ErrorBoundary`, so a panel crash shows an error instead of a blank page.
-- Zoom lane in the timeline (select a zoom to drag its edges; `crop.updateZoom` keeps it
-  between its neighbours) and a **Zoom** side-panel tab. The preview scales a `.zoomer`
-  wrapper around the `<video>` inside the pane, so captions/overlays don't zoom.
+Three tabs (`App.tsx`): **Clipper** and **Narrator** are libraries (source list left, clip /
+part cards right); clicking a card opens it in **Editor** (`frontend/src/studio/`, the
+Studio), remembered in localStorage. With nothing open, Editor shows `panels/EditorHome.tsx`:
+"New edit" uploads a video with `?kind=edit` and lists those projects; the Studio's back
+arrow closes the project and returns there. Direction contract:
+`.impeccable/surfaces/frontend-src-studio.md` (Edits-style conventions, own icons in
+`studio/icons.tsx` — never Instagram/Meta artwork).
+
+Studio:
+- `model/` is the mirrored pure logic (types, ops, timing, keyframes, looks, framing,
+  captions, character, text animation, narrator clock) plus `uiOps.ts` (duplicate,
+  replace footage, ramps — UI-only, validated by the server on save).
+- `store.ts`: one zustand store; zundo tracks **only `timeline`**. `edit(fn)` = one undo
+  step (an `OpError` becomes a toast, nothing changes); drags use `liveEdit()` (edits
+  without history, one step on `commit`). `useProject` autosaves 700 ms after the last
+  edit (never mid-drag) with the version; 409 → "Edited elsewhere" with Load theirs /
+  Keep mine; while saved it polls the project every 3 s so MCP edits show up live.
+- Preview (`preview/`): `scene.ts` (pure, tested) turns the timeline at t into panes +
+  textured quads exactly as `timeline_planning` does (crop window → zoom about the
+  window centre → pane, split halves, facecam box, transitions as xfade draws them);
+  `compositor.ts` draws them with WebGL2, the look as ffmpeg's `eq` (luma/chroma) then
+  `colortemperature` (`kelvinToRgb` ≡ kelvin2rgb). Text, captions and the narrator are DOM
+  on top (Montserrat in `cqmin`, like the ASS). `media.ts` keeps one hidden element per
+  item near the playhead: paused → seeked to the exact frame; playing → rate = speed
+  piece, re-seeked only past 0.3 s drift; the playing main video **is the clock**.
+- `footage.ts` resolves an item's file (`/footage` for segmented sources); a stretch that
+  isn't downloaded shows a hatched notice with "Download it" (FETCH_SEGMENTS ±20 s).
+- Timeline (`timeline/`): fixed centre playhead, the film moves (drag/scroll scrubs,
+  ctrl+wheel zooms); filmstrip thumbnails are grabbed in the browser (`thumbs.ts`, one
+  hidden video per file, grid-quantised times); pills coloured by item type; edges snap to
+  the playhead, beats and other edges.
+- Layers: free tracks are layers. `ops.add`/`insertVideo` (and Python `_track`) put a new
+  item on the first track of its kind that is free over its span, else a new track on top;
+  `uiOps.moveToLayer` (vertical drag in the timeline; "new" below the last lane; video
+  clips move between the main track and video layers, keeping full frame) and
+  `setTrackFlags` (lane head mute/hide). An emptied layer is removed. Labels "Video N" /
+  "Audio N" count in drawing order (higher draws on top). Item drags listen on `window`:
+  moving to another lane re-creates the pill, which loses its pointer capture (the drag
+  never committed, so never saved).
+- Audio: the Audio tool opens the drawer in `audio` mode (your imported audio, music, the
+  sound of a whole video); "Extract audio" (`uiOps.extractAudio`, normal speed only) copies a
+  clip's sound to an audio item with the same `asset` (a `video_id` is allowed:
+  `source_videos` includes audio items, `assign_footage` maps them onto segments) and mutes
+  the clip.
+- Captions are DOM over the preview (never in the WebGL frame) and burned in only by the
+  export. Dragging sets `captions.x`/`y` (bottom centre, ASS `\an2\pos`, clamped so the
+  block stays inside); double-click retypes a page (`uiOps.rewritePage`: same count keeps
+  timings, else spread evenly within one clip). Imported clips get words from
+  TRANSCRIBE_MEDIA (`media_transcription_service.py`, VAD → chunked STT on the file →
+  `media/<id>.transcript.json`; `POST /api/media/{id}/transcribe`, `GET …/transcript`; the
+  Captions sheet's "Transcribe"; MCP `caption_imported_clips`).
+- Drag and drop: every media-drawer entry is `draggable` (`timeline/mediaDrag.ts` keeps a
+  resolver, since words may still be loading; the dataTransfer only carries a marker type).
+  The timeline shows a ghost where it lands and calls `uiOps.dropMedia`: footage on the main
+  track at the drop time if free (else the nearest cut), on a video lane full frame if free
+  (else a new layer), below the lanes a new layer; sounds on the audio lane dropped on if
+  free, else the first free. Lanes are listed video → text → stickers → audio
+  (`laneOrder`, display only).
+- Dock: default tools with nothing selected, the item's own row when selected; tools
+  open the right sheet (`panels/Sheet.tsx`), media opens the left drawer.
+- Keys: space play, ←/→ frame (shift = 1 s), ctrl+z / ctrl+shift+z, S split,
+  Delete, +/- zoom, Esc closes.
 - Sources take several URLs at once (one per line); each is a separate `POST /api/videos`.
 - Clip cards have one-click **Post** (`panels/useClipPosting.ts`): render into the
-  outbox, then per-platform chips (✓ posted with link, ✗ gave up, 🔒 needs `poster
-  login`, … waiting) from polling `GET /api/clips/{id}/post`. Blocked while the open clip
-  has unsaved edits. Download lives in the editor's Export tab.
+  outbox, then per-platform chips (posted with link, gave up, needs `sectra-poster
+  login`, waiting) from polling `GET /api/clips/{id}/post`. Blocked while the open clip
+  has unsaved edits. Renders and downloads live in the Studio's Export sheet.
 - Sources has a "What kind of clips?" field sent with every URL/upload; "Find clips
   again" opens a form prefilled with the video's `clip_prompt`.
 
@@ -426,6 +632,8 @@ mcr.microsoft.com/playwright/python:v1.64.1-noble sh -c 'pip install
 --break-system-packages playwright==1.64.1 && python /ui/script.py'`. Its
 Chromium plays the H.264 proxy fine.
 
-Node is **not** installed on the host; run npm inside the `web` container
-(`docker compose exec web npm …`). `node_modules` lives in an anonymous volume,
-so after changing dependencies run `docker compose up -d --build web`.
+On the Windows dev machine Node 24 is on the host and `frontend/node_modules` is
+installed, so `npx vitest run` / `npx tsc -b` work from `frontend/` without Docker.
+Elsewhere run npm inside the `web` container (`docker compose exec web npm …`);
+its `node_modules` is an anonymous volume, so after changing dependencies run
+`docker compose up -d --build web`.

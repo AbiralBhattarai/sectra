@@ -1,0 +1,106 @@
+# Publishes the headless engine (`sectra-mcp`, built from backend/) to PyPI.
+#
+# - Push a tag `vX.Y.Z` matching `version` in backend/pyproject.toml → PyPI.
+# - Run it by hand (Actions → Publish → Run workflow) → TestPyPI by default, for a trial.
+#
+# No tokens: PyPI trusts this workflow directly (trusted publishing). Set it up once on
+# pypi.org (and test.pypi.org) → "Publishing" → add a GitHub publisher with
+# workflow `publish.yml` and environment `pypi` (`testpypi` on TestPyPI).
+
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to publish
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Tag matches the package version
+        if: github.event_name == 'push'
+        run: |
+          version=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${version} in backend/pyproject.toml"
+            exit 1
+          fi
+
+      - name: Lint
+        run: uvx ruff check sectra
+
+      - name: Build wheel and source archive
+        run: uv build
+
+      - name: Check the package
+        run: |
+          uvx twine check dist/*
+          # Never ship downloaded models or anything over PyPI's limits.
+          if tar -tzf dist/*.tar.gz | grep -E '\.(onnx|bin|mp4|db)$'; then
+            echo "::error::The source archive contains model or data files"
+            exit 1
+          fi
+          # The wheel must carry its fonts, characters and music manifest.
+          unzip -l dist/*.whl | grep -q 'sectra/assets/music/manifest.json'
+          unzip -l dist/*.whl | grep -q 'sectra/assets/fonts/'
+
+      - name: The wheel installs and starts
+        run: uvx --isolated --from dist/*.whl sectra-mcp --help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: backend/dist/
+
+  pypi:
+    needs: build
+    if: github.event_name == 'push' || inputs.target == 'pypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/sectra-mcp/
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  testpypi:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/sectra-mcp/
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/

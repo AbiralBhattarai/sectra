@@ -1,16 +1,16 @@
-"""Python ports of the editor's maths — cases mirror frontend/src/editor/*.test.ts."""
+"""Python ports of the editor's maths — cases mirror frontend/src/studio/model/*.test.ts."""
 
 import pytest
 
-from src.domain.enums.aspect_ratio_enum import AspectRatio
-from src.domain.enums.caption_style_enum import CaptionStyle
-from src.domain.models.edl import Captions, Crop, Edl, Overlay, Shot, Tracking, Zoom
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Word
-from src.domain.services.caption_pages import hide_time, paginate
-from src.domain.services.edl_timing import output_duration, source_to_output
-from src.domain.services.framing import crop_at, crop_window, zoom_at
-from src.domain.services.render_planning import plan_render
+from sectra.domain.enums.aspect_ratio_enum import AspectRatio
+from sectra.domain.enums.caption_style_enum import CaptionStyle
+from sectra.domain.models.edl import Captions, Crop, Edl, Overlay, Shot, Tracking, Zoom
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Word
+from sectra.domain.services.caption_pages import hide_time, paginate
+from sectra.domain.services.edl_timing import output_duration, source_to_output
+from sectra.domain.services.framing import crop_at, crop_window, zoom_at
+from sectra.domain.services.render_planning import plan_render
 
 
 def words(*specs):
@@ -180,14 +180,14 @@ def test_plan_moves_zooms_to_output_time_and_drops_cut_ones():
 
 
 def test_pip_box_sits_bottom_right_at_four_by_three():  # mirrors crop.test.ts "pipBox"
-    from src.domain.services.framing import pip_box
+    from sectra.domain.services.framing import pip_box
 
     assert pip_box(AspectRatio.VERTICAL) == (605, 1553, 432, 324)
     assert pip_box(AspectRatio.LANDSCAPE) == (1445, 713, 432, 324)
 
 
 def test_streamer_mode_adds_the_facecam_and_overrides_split_and_tracking():
-    from src.domain.models.edl import Facecam
+    from sectra.domain.models.edl import Facecam
 
     edl = tracked().model_copy(update={"facecam": Facecam(x=0.9, y=0.9, scale=4)})
     plan = plan_render(edl, 1920, 1080)

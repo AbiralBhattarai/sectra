@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.prompts.highlight_prompt import (
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.prompts.highlight_prompt import (
     ENERGY_MARK,
     HIGHLIGHT_SCHEMA,
     RANK_SCHEMA,
@@ -15,13 +15,13 @@ from src.application.prompts.highlight_prompt import (
     system_prompt,
     user_prompt,
 )
-from src.application.services.highlight_analysis_service import HighlightAnalysisService
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.exceptions import InvalidLLMOutputException, LLMException
-from src.domain.models.clip import Clip
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.application.services.highlight_analysis_service import HighlightAnalysisService
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.exceptions import InvalidLLMOutputException, LLMException
+from sectra.domain.models.clip import Clip
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 from tests.unit.fakes import InMemoryVideoRepository
 from tests.unit.transcript_builders import evenly, seg, transcript
 
@@ -40,11 +40,27 @@ class InMemoryClipRepository:
         clip = next((c for cs in self.by_video.values() for c in cs if c.id == clip_id), None)
         return clip.model_copy(deep=True) if clip else None
 
+    async def add(self, clip):
+        self.by_video.setdefault(clip.video_id, []).append(clip.model_copy(deep=True))
+
     async def save(self, clip):
         for clips in self.by_video.values():
             for index, existing in enumerate(clips):
                 if existing.id == clip.id:
-                    clips[index] = clip.model_copy(deep=True)
+                    clips[index] = clip.model_copy(
+                        deep=True,
+                        update={"timeline": existing.timeline, "version": existing.version},
+                    )
+
+    async def save_timeline(self, clip_id, timeline, expected_version):
+        for clips in self.by_video.values():
+            for index, existing in enumerate(clips):
+                if existing.id == clip_id and existing.version == expected_version:
+                    clips[index] = existing.model_copy(
+                        update={"timeline": timeline, "version": expected_version + 1}
+                    )
+                    return expected_version + 1
+        return None
 
 
 class ScriptedLLM:
@@ -366,3 +382,25 @@ async def test_the_videos_clip_prompt_reaches_both_passes(storage, setup):
     await run(service(videos, storage, clips, llm), video)
 
     assert all("rage moments" in system for _, system, _ in llm.calls)
+
+
+async def test_segmented_videos_fetch_their_footage_before_the_hand_on(storage, setup):
+    from sectra.domain.enums.video_footage_enum import VideoFootage
+
+    videos, video, clips = setup
+    video.footage = VideoFootage.SEGMENTS
+    await videos.save(video)
+    await write_transcript(storage, video, evenly(10))
+    llm = ScriptedLLM({"clips": [clip(1, 2, rating=7)]})
+    exported = []
+
+    class Exports:
+        async def request_export(self, clip_id, outbox_rank=None):
+            exported.append(clip_id)
+
+    svc = service(videos, storage, clips, llm, exports=Exports())
+    route = await svc(Job(type=JobType.ANALYZE, video_id=video.id), ignore)
+
+    assert route is JobType.FETCH_SEGMENTS
+    assert len(clips.by_video[video.id]) == 1
+    assert exported == []  # FETCH_SEGMENTS hands the clips on once they have footage

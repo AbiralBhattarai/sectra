@@ -1,4 +1,4 @@
-from src.domain.services.story_parts import split_parts
+from sectra.domain.services.story_parts import split_parts
 from tests.unit.transcript_builders import seg
 
 

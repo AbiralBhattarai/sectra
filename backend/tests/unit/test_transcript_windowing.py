@@ -1,4 +1,4 @@
-from src.domain.services.transcript_windowing import window_segments
+from sectra.domain.services.transcript_windowing import window_segments
 from tests.unit.transcript_builders import evenly, seg
 
 

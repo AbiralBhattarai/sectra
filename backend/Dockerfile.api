@@ -9,11 +9,18 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-default-groups
+# The engine's ML/media libraries only run in the worker; skip them here.
+RUN uv sync --frozen --no-default-groups --no-install-project --extra server \
+    --no-install-package faster-whisper --no-install-package ctranslate2 \
+    --no-install-package av --no-install-package onnxruntime \
+    --no-install-package opencv-python-headless --no-install-package kokoro-onnx \
+    --no-install-package espeakng-loader --no-install-package phonemizer \
+    --no-install-package scipy --no-install-package tokenizers \
+    --no-install-package huggingface-hub
 
 COPY alembic.ini ./
 COPY alembic ./alembic
-COPY src ./src
+COPY sectra ./sectra
 EXPOSE 8000
 # Open SSE streams would otherwise hold shutdown forever.
-CMD ["uvicorn", "src.api_main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "2"]
+CMD ["uvicorn", "sectra.api_main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "2"]

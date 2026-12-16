@@ -1,0 +1,830 @@
+{
+  "_comment": "Shared by backend/tests/unit/test_timeline_timing.py and frontend/src/studio/model/model.test.ts: both ports must give these answers.",
+  "pieces": [
+    {
+      "name": "constant speed",
+      "item": {
+        "source_in": 10,
+        "source_out": 14,
+        "speed": [
+          {
+            "at": 0,
+            "rate": 1
+          }
+        ]
+      },
+      "duration": 4,
+      "source_at": [
+        [
+          0,
+          10
+        ],
+        [
+          1.5,
+          11.5
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          9,
+          14
+        ],
+        [
+          -1,
+          10
+        ]
+      ],
+      "offset_of": [
+        [
+          10,
+          0
+        ],
+        [
+          12,
+          2
+        ],
+        [
+          20,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "double speed",
+      "item": {
+        "source_in": 0,
+        "source_out": 6,
+        "speed": [
+          {
+            "at": 0,
+            "rate": 2
+          }
+        ]
+      },
+      "duration": 3,
+      "source_at": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "offset_of": [
+        [
+          3,
+          1.5
+        ]
+      ]
+    },
+    {
+      "name": "ramp: slow-mo in the middle",
+      "item": {
+        "source_in": 5,
+        "source_out": 11,
+        "speed": [
+          {
+            "at": 0,
+            "rate": 1
+          },
+          {
+            "at": 2,
+            "rate": 0.5
+          },
+          {
+            "at": 4,
+            "rate": 2
+          }
+        ]
+      },
+      "duration": 7,
+      "source_at": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          6.5,
+          10
+        ],
+        [
+          7,
+          11
+        ]
+      ],
+      "offset_of": [
+        [
+          7,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          9,
+          6
+        ],
+        [
+          11,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "steps past the end are ignored",
+      "item": {
+        "source_in": 0,
+        "source_out": 2,
+        "speed": [
+          {
+            "at": 0,
+            "rate": 1
+          },
+          {
+            "at": 5,
+            "rate": 4
+          }
+        ]
+      },
+      "duration": 2,
+      "source_at": [
+        [
+          1,
+          1
+        ]
+      ],
+      "offset_of": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ],
+  "relayout": [
+    {
+      "name": "back to back, transitions overlap",
+      "items": [
+        {
+          "source_in": 0,
+          "source_out": 3
+        },
+        {
+          "source_in": 10,
+          "source_out": 12,
+          "transition_in": {
+            "kind": "fade",
+            "duration": 0.5
+          }
+        },
+        {
+          "source_in": 20,
+          "source_out": 24,
+          "speed": [
+            {
+              "at": 0,
+              "rate": 2
+            }
+          ]
+        }
+      ],
+      "starts": [
+        0,
+        2.5,
+        4.5
+      ],
+      "duration": 6.5
+    },
+    {
+      "name": "gaps leave empty time and drop a transition",
+      "items": [
+        {
+          "source_in": 0,
+          "source_out": 3,
+          "gap": 1
+        },
+        {
+          "source_in": 10,
+          "source_out": 12,
+          "gap": 2,
+          "transition_in": {
+            "kind": "fade",
+            "duration": 0.5
+          }
+        },
+        {
+          "source_in": 20,
+          "source_out": 21,
+          "transition_in": {
+            "kind": "fade",
+            "duration": 0.5
+          }
+        }
+      ],
+      "starts": [
+        1,
+        6,
+        7.5
+      ],
+      "duration": 8.5
+    }
+  ],
+  "ease": [
+    [
+      "linear",
+      0.25,
+      0.25
+    ],
+    [
+      "ease-in",
+      0.5,
+      0.25
+    ],
+    [
+      "ease-out",
+      0.5,
+      0.75
+    ],
+    [
+      "ease-in-out",
+      0.25,
+      0.15625
+    ],
+    [
+      "ease-in-out",
+      0.5,
+      0.5
+    ],
+    [
+      "hold",
+      0.9,
+      0
+    ],
+    [
+      "linear",
+      1.5,
+      1
+    ]
+  ],
+  "keyframes": [
+    {
+      "name": "interpolates between, holds outside",
+      "base": {
+        "x": 0.5,
+        "y": 0.5,
+        "scale": 1,
+        "rotation": 0,
+        "opacity": 1
+      },
+      "keyframes": [
+        {
+          "at": 1,
+          "placement": {
+            "x": 0.2,
+            "y": 0.5,
+            "scale": 1,
+            "rotation": 0,
+            "opacity": 0
+          },
+          "ease": "linear"
+        },
+        {
+          "at": 3,
+          "placement": {
+            "x": 0.6,
+            "y": 0.5,
+            "scale": 2,
+            "rotation": 90,
+            "opacity": 1
+          },
+          "ease": "linear"
+        }
+      ],
+      "at": [
+        [
+          0,
+          {
+            "x": 0.2,
+            "scale": 1,
+            "rotation": 0,
+            "opacity": 0
+          }
+        ],
+        [
+          2,
+          {
+            "x": 0.4,
+            "scale": 1.5,
+            "rotation": 45,
+            "opacity": 0.5
+          }
+        ],
+        [
+          5,
+          {
+            "x": 0.6,
+            "scale": 2,
+            "rotation": 90,
+            "opacity": 1
+          }
+        ]
+      ]
+    },
+    {
+      "name": "no keyframes: the base placement",
+      "base": {
+        "x": 0.75,
+        "y": 0.3,
+        "scale": 0.4,
+        "rotation": 0,
+        "opacity": 1
+      },
+      "keyframes": [],
+      "at": [
+        [
+          2,
+          {
+            "x": 0.75,
+            "y": 0.3,
+            "scale": 0.4
+          }
+        ]
+      ]
+    }
+  ],
+  "looks": [
+    {
+      "look": {
+        "preset": "none",
+        "exposure": 0,
+        "contrast": 0,
+        "saturation": 0,
+        "temperature": 0
+      },
+      "params": {
+        "brightness": 0,
+        "contrast": 1,
+        "saturation": 1,
+        "kelvin": 6500
+      }
+    },
+    {
+      "look": {
+        "preset": "warm",
+        "exposure": 0,
+        "contrast": 0,
+        "saturation": 0.1,
+        "temperature": 0
+      },
+      "params": {
+        "brightness": 0.005,
+        "contrast": 1.05,
+        "saturation": 1.2,
+        "kelvin": 5450
+      }
+    },
+    {
+      "look": {
+        "preset": "mono",
+        "exposure": 0.2,
+        "contrast": -0.3,
+        "saturation": 0.5,
+        "temperature": -0.2
+      },
+      "params": {
+        "brightness": 0.05,
+        "contrast": 0.8,
+        "saturation": 0,
+        "kelvin": 7100
+      }
+    },
+    {
+      "look": {
+        "preset": "vivid",
+        "exposure": 1,
+        "contrast": 1,
+        "saturation": 1,
+        "temperature": 1
+      },
+      "params": {
+        "brightness": 0.25,
+        "contrast": 2,
+        "saturation": 2,
+        "kelvin": 3500
+      }
+    }
+  ],
+  "ops": [
+    {
+      "name": "split a sped-up clip keeps each side's footage and speed",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 4,
+          "speed": [
+            {
+              "at": 0,
+              "rate": 1
+            },
+            {
+              "at": 2,
+              "rate": 2
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "source_in": 10,
+          "source_out": 13
+        }
+      ],
+      "ops": [
+        [
+          "split",
+          "a",
+          2.5
+        ]
+      ],
+      "main": [
+        [
+          0,
+          3,
+          0,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ],
+        [
+          3,
+          4,
+          2.5,
+          [
+            [
+              0,
+              2
+            ]
+          ]
+        ],
+        [
+          10,
+          13,
+          3,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "trim the start shifts speed steps onto the same footage",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 6,
+          "speed": [
+            {
+              "at": 0,
+              "rate": 1
+            },
+            {
+              "at": 3,
+              "rate": 2
+            }
+          ]
+        }
+      ],
+      "ops": [
+        [
+          "trim",
+          "a",
+          1,
+          null
+        ]
+      ],
+      "main": [
+        [
+          1,
+          6,
+          0,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "trim past a step collapses onto 0, the later step wins",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 6,
+          "speed": [
+            {
+              "at": 0,
+              "rate": 1
+            },
+            {
+              "at": 3,
+              "rate": 2
+            }
+          ]
+        }
+      ],
+      "ops": [
+        [
+          "trim",
+          "a",
+          4,
+          null
+        ]
+      ],
+      "main": [
+        [
+          4,
+          6,
+          0,
+          [
+            [
+              0,
+              2
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "transitions overlap; deleting the first clip drops the next one's",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 3
+        },
+        {
+          "id": "b",
+          "source_in": 10,
+          "source_out": 12
+        },
+        {
+          "id": "c",
+          "source_in": 20,
+          "source_out": 24
+        }
+      ],
+      "ops": [
+        [
+          "transition",
+          "b",
+          "fade",
+          0.5
+        ],
+        [
+          "transition",
+          "c",
+          "dissolve",
+          1
+        ],
+        [
+          "delete",
+          "a"
+        ]
+      ],
+      "main": [
+        [
+          10,
+          12,
+          0,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          20,
+          24,
+          1,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "move reorders the main track",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 1
+        },
+        {
+          "id": "b",
+          "source_in": 5,
+          "source_out": 7
+        },
+        {
+          "id": "c",
+          "source_in": 9,
+          "source_out": 10
+        }
+      ],
+      "ops": [
+        [
+          "move",
+          "c",
+          0
+        ],
+        [
+          "move",
+          "a",
+          9
+        ]
+      ],
+      "main": [
+        [
+          9,
+          10,
+          0,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          5,
+          7,
+          1,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          0,
+          1,
+          3,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "insert at a time goes to the nearest boundary",
+      "items": [
+        {
+          "id": "a",
+          "source_in": 0,
+          "source_out": 4
+        },
+        {
+          "id": "b",
+          "source_in": 10,
+          "source_out": 13
+        }
+      ],
+      "ops": [
+        [
+          "insert",
+          20,
+          21,
+          4.4
+        ],
+        [
+          "insert",
+          30,
+          32,
+          null
+        ]
+      ],
+      "main": [
+        [
+          0,
+          4,
+          0,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          20,
+          21,
+          4,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          10,
+          13,
+          5,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        [
+          30,
+          32,
+          8,
+          [
+            [
+              0,
+              1
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "snap": [
+    [
+      1.1,
+      [
+        0,
+        1,
+        2
+      ],
+      1
+    ],
+    [
+      1.2,
+      [
+        0,
+        1,
+        2
+      ],
+      1.2
+    ],
+    [
+      5,
+      [],
+      5
+    ],
+    [
+      1.9,
+      [
+        1,
+        2
+      ],
+      2
+    ]
+  ]
+}

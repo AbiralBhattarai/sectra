@@ -23,16 +23,34 @@ any OpenAI-compatible transcription API.
 - **Highlight finding:** the LLM reads the transcript in overlapping windows and
   proposes clips. Sectra snaps them to sentence boundaries, keeps them 15–60 s,
   removes duplicates and keeps the best 10.
-- **Editor:**
-  - live preview with trim, split and delete
-  - 9:16, 1:1 or 16:9 output with a draggable crop and zoom
-  - editable caption words and timing, with style presets
-  - text overlays and background music with automatic ducking
-  - undo/redo and autosave
-- **Timeline:** waveform, kept ranges with trim handles, speech, captions and overlays.
-- **Export:** 1080p H.264 MP4 with captions and overlays burned in (rendered with the
-  same fonts as the preview), plus an `.srt` file. Each clip card also has a one-click
-  **Download** that renders the clip if needed.
+- **Editor:** every clip opens as a project in a full video editor, and so does any
+  video you drop on the Editor's "New edit" tile or paste as a link (a normal edit: the
+  whole video, its own shape, no clip finding; a link's own captions are reused, anything
+  else is transcribed with faster-whisper; captions start off):
+  - layers: as many video and audio layers as you need, drag items between them, mute or
+    hide a layer
+  - clips go anywhere in time: drag a clip along the timeline and the gap plays black;
+    drag it up or down to stack it on another video layer; the magnet button closes
+    every gap
+  - drag anything from the media drawer (videos, imported files, sounds, music) straight
+    onto the timeline: it lands where you drop it, on the layer under the pointer
+  - audio: import sound effects, voice or songs, use the built-in music, take the sound of
+    any video, or extract a clip's sound onto its own layer
+  - captions you drag into place and retype right in the preview; burned in only when
+    you export
+  - a timeline whose playhead stays in the middle while the film moves under it
+  - trim, split, reorder, duplicate and replace clips; speed and speed ramps;
+    transitions
+  - layers: text with in/out animations, stickers, picture-in-picture, keyframes for
+    position, size, rotation and opacity
+  - audio: music tracks, voiceover recording, beat detection with cuts snapped to the
+    beat, ducking under speech
+  - looks (filters) and adjustments; 9:16, 4:3, 16:9 or 1:1 frames with crop, zoom-ins,
+    split screen, facecam and face tracking
+  - captions with style presets and editable words; templates; undo/redo and autosave
+  - the preview draws what the export renders (same crop, look and transition maths)
+- **Export:** 1080p H.264 MP4 with captions and text burned in (rendered with the same
+  fonts as the preview), plus an `.srt` file, from the editor's **Export** sheet.
 - **Built-in music:** 90 public-domain (CC0) tracks grouped by mood, with preview, plus
   your own uploads.
 - **Narrator:** pasted stories narrated by Kokoro TTS (10 US/UK voices, adjustable
@@ -49,7 +67,7 @@ URL / upload ─▶ ingest ─▶ normalize ─▶ prepare ─▶ VAD ─▶ tra
                (yt-dlp)   (≤1080p)    (proxy,     (Silero)  (Whisper)    (LLM)
                                        audio,
                                        waveform)
-clip ─▶ editor (edit decision list, autosaved) ─▶ export (ffmpeg + libass) ─▶ MP4 + SRT
+clip ─▶ editor (timeline project, autosaved) ─▶ export (ffmpeg + libass) ─▶ MP4 + SRT
 
 story text ─▶ narrate ─▶ compose ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ split into parts
              (Kokoro,    (black or
@@ -148,7 +166,7 @@ container on CUDA instead. Windows usually has no `make`; the plain commands are
 | `make music`  | `python scripts/fetch_music.py`                            |
 | `make characters` | `python scripts/make_characters.py`                    |
 | `make test`   | `docker compose up -d postgres redis; cd backend; uv run pytest` |
-| `make poster` | `cd poster; uv run poster serve`                           |
+| `make poster` | `cd backend; uv run sectra-poster serve`                   |
 
 After changing `.env`, restart the worker with `docker compose up -d worker`.
 
@@ -281,7 +299,7 @@ clips panel. Note that it replaces the video's clips, including your edits.
 ## Built-in music
 
 `make music` downloads 90 tracks listed in `assets/music/manifest.json` into
-`assets/music/`. They show up in the editor's **Music** tab, grouped by mood. Every
+`assets/music/`. They show up in the editor's media drawer under **Music**. Every
 track is **CC0 1.0 (public domain)**: you can use, modify and redistribute it,
 commercially too, with no attribution. They come from:
 
@@ -312,8 +330,8 @@ The narrator's mouth is synced to the words, its expression (neutral, happy, sad
 shocked, smug) follows the story, and it blinks and bobs while it talks. Stories longer
 than `STORY_PART_MAX_SECONDS` (140 s, X's limit without Premium) are cut at pauses into
 parts: Part 1 carries the title, the rest "Part 2", "Part 3", …. Each part opens in the
-normal editor, where the editor's **Narrator** tab shows/hides, swaps or resizes the
-character and edits its expressions, and captions sit just above its head. With
+editor, where the **Narrator** tool shows/hides, swaps, moves or resizes the character
+and edits its expressions, and captions sit just above its head. With
 `AUTO_EXPORT`/`AUTO_TRACK` on, the parts go to the outbox in order.
 
 Kokoro (TTS) and Rhubarb (lip sync) are built into the worker image, so nothing extra is
@@ -331,9 +349,11 @@ to redraw them.
 
 ## Posting to social media
 
-`poster/` uploads finished clips to YouTube, TikTok, Instagram, X and Facebook. It runs
-**on the host, not in Docker**, and drives your installed Google Chrome with Playwright.
-It's a separate uv project; `uv` is the only requirement.
+`sectra-poster` uploads finished clips to YouTube, TikTok, Instagram, X and Facebook. It
+runs **on the host, not in Docker**, and drives your installed Google Chrome with
+Playwright. It's part of the backend package: run it from `backend/` with `uv run
+sectra-poster …` (or `pip install "sectra-mcp[post]"`). Its settings and browser profiles live
+in the repo's `poster/` folder.
 
 **Sectra only renders; the poster uploads.** The Post button on a clip card and the
 automatic edit both write an `.mp4` plus a `.json` sidecar into the outbox
@@ -371,10 +391,11 @@ Each platform gets its own Chrome profile in `poster/profiles/<platform>` (gitig
 You log in by hand once, and every later upload reuses that session:
 
 ```powershell
-uv run poster login youtube
-uv run poster login tiktok
-uv run poster login instagram
-uv run poster login x
+cd backend
+uv run sectra-poster login youtube
+uv run sectra-poster login tiktok
+uv run sectra-poster login instagram
+uv run sectra-poster login x
 ```
 
 1. A normal Chrome window opens on the sign-in page. It's a separate profile, so it
@@ -386,8 +407,8 @@ uv run poster login x
 Check the logins without publishing anything:
 
 ```powershell
-uv run poster status                              # queue, today's count, paused platforms
-uv run poster run --dry-run --platform youtube    # fills in an upload, doesn't publish
+uv run sectra-poster status                              # queue, today's count, paused platforms
+uv run sectra-poster run --dry-run --platform youtube    # fills in an upload, doesn't publish
 ```
 
 ### Running it
@@ -396,8 +417,8 @@ Keep one of these running in its own terminal:
 
 | Command                   | Posts                                                                   |
 | ------------------------- | ----------------------------------------------------------------------- |
-| `uv run poster serve`     | Clips sent with the **Post** button, right away (checks every 5 s), to each platform in the clip's list. Add `--dry-run` to test. |
-| `uv run poster run`       | The automatic outbox (`AUTO_EXPORT`), on a schedule: `POSTS_PER_DAY` (10) per platform spread over `ACTIVE_HOURS` (9-23). `--once` does one pass. Skips Post-button clips. |
+| `uv run sectra-poster serve`     | Clips sent with the **Post** button, right away (checks every 5 s), to each platform in the clip's list. Add `--dry-run` to test. |
+| `uv run sectra-poster run`       | The automatic outbox (`AUTO_EXPORT`), on a schedule: `POSTS_PER_DAY` (10) per platform spread over `ACTIVE_HOURS` (9-23). `--once` does one pass. Skips Post-button clips. |
 
 Uploads run one after another, so 10 clips to 4 platforms means 40 uploads. The clip
 card shows a chip per platform: ✓ posted (with a link), … waiting, ✗ gave up, 🔒 needs
@@ -405,15 +426,15 @@ a login.
 
 ### Taking posts down
 
-`poster delete` removes only what the poster itself uploaded, as recorded in the outbox
+`sectra-poster delete` removes only what the poster itself uploaded, as recorded in the outbox
 sidecars: YouTube and X by the saved link, TikTok by finding the caption in TikTok
 Studio (skipped unless exactly one post matches).
 
 ```powershell
-uv run poster delete                              # list what would be deleted
-uv run poster delete --check                      # open each delete dialog, then cancel
-uv run poster delete --yes                        # really delete (can't be undone)
-uv run poster delete --platform x --yes --limit 5
+uv run sectra-poster delete                              # list what would be deleted
+uv run sectra-poster delete --check                      # open each delete dialog, then cancel
+uv run sectra-poster delete --yes                        # really delete (can't be undone)
+uv run sectra-poster delete --platform x --yes --limit 5
 ```
 
 Deletes are recorded in the sidecar, so those clips are never uploaded again. Run
@@ -421,10 +442,10 @@ Deletes are recorded in the sidecar, so those clips are never uploaded again. Ru
 
 ### When something goes wrong
 
-- **A card stays on "waiting":** nothing is posting. Start `uv run poster serve`.
+- **A card stays on "waiting":** nothing is posting. Start `uv run sectra-poster serve`.
 - **🔒 / a platform is paused:** the site showed a login or captcha page. The poster
   doesn't try to get around these; it pauses that platform. Run
-  `uv run poster login <platform>` again, which also un-pauses it.
+  `uv run sectra-poster login <platform>` again, which also un-pauses it.
 - **✗ gave up:** an upload failed `MAX_FAILURES` (3) times after it had started.
   Failures back off (serve: 1 min, doubling; run: 15 min). Errors before an upload starts,
   like a slow site or Chrome failing to launch, aren't counted.

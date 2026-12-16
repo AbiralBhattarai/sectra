@@ -62,7 +62,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-default-groups --group worker
+RUN uv sync --frozen --no-default-groups --no-install-project --extra server
 
 # GPU=1 (docker-compose.gpu.yaml) adds the CUDA 12 / cuDNN 9 runtime that CTranslate2 needs
 # for faster-whisper on an NVIDIA GPU (STT_DEVICE=cuda). Off by default: it's ~1.5 GB.
@@ -74,6 +74,6 @@ ENV LD_LIBRARY_PATH=/opt/venv/lib/python3.12/site-packages/nvidia/cublas/lib:/op
 
 COPY alembic.ini ./
 COPY alembic ./alembic
-COPY src ./src
+COPY sectra ./sectra
 
-CMD ["python", "-m", "src.worker_main"]
+CMD ["python", "-m", "sectra.worker_main"]

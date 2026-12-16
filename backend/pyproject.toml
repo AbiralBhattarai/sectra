@@ -1,28 +1,20 @@
 [project]
-name = "sectra"
+name = "sectra-mcp"
 version = "0.1.0"
-description = "Local platform that turns long-form videos into captioned short clips"
+description = "Local AI video studio: long videos and stories into captioned clips, as an MCP server"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
+# The engine: everything `sectra-mcp` needs to run headless (SQLite, in-process queue).
 dependencies = [
-  "fastapi>=0.115",
-  "uvicorn[standard]>=0.32",
   "pydantic>=2.9",
   "pydantic-settings>=2.6",
   "sqlalchemy[asyncio]>=2.0.36",
-  "asyncpg>=0.30",
+  "aiosqlite>=0.20",
   "alembic>=1.14",
-  "redis>=5.2",
-]
-
-[dependency-groups]
-dev = [
-  "pytest>=8.3",
-  "pytest-asyncio>=0.24",
+  "mcp>=2.3,<3",
+  "platformdirs>=4.3",
   "httpx>=0.28",
-  "ruff>=0.8",
-]
-# Only the worker image installs these (Dockerfile.worker); locally `uv sync` installs all groups.
-worker = [
   "yt-dlp[default]>=2026.1.1",
   "numpy>=2.1",
   "onnxruntime>=1.20",
@@ -36,9 +28,52 @@ worker = [
   "resvg-py>=0.5.0",
 ]
 
+[project.optional-dependencies]
+# The Docker app: REST API + SSE, Postgres and Redis.
+server = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "asyncpg>=0.30",
+  "redis>=5.2",
+]
+# Posting to platforms with a logged-in browser profile.
+post = ["playwright>=1.50"]
+
+[project.scripts]
+sectra-mcp = "sectra.mcp_main:main"
+# Posts outbox clips with Playwright (`pip install sectra-mcp[post]`).
+sectra-poster = "sectra.poster.cli:main"
+
+[dependency-groups]
+dev = [
+  # Locally (and in tests) the server and posting extras are always present.
+  "sectra-mcp[server,post]",
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sectra"]
+
+# Only the package: the source archive must never pick up local models (models/ holds
+# hundreds of MB of downloaded weights), data, Docker files or tests.
+[tool.hatch.build.targets.sdist]
+include = ["sectra", "hatch_build.py", "README.md", "pyproject.toml"]
+exclude = ["**/__pycache__"]
+
+# Fonts (captions), narrator characters and the music manifest ship inside the package as
+# `sectra/assets/`: `hatch_build.py` copies them in from the repository's `assets/` (the
+# source archive then carries them, so a wheel built from it needs nothing else). In a
+# source checkout ``config/paths.py`` finds them in the repository instead.
+[tool.hatch.build.hooks.custom]
+
 [tool.uv]
-package = false
-default-groups = ["dev", "worker"]
+default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 100
@@ -51,18 +86,20 @@ ignore = ["E501", "N818"]  # N818: keep Reva-style `App*Exception` names
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # Enforce the dependency rule: only a composition root may reach for adapters.
-"src.adapters".msg = "Only a composition root may import adapters."
+"sectra.adapters".msg = "Only a composition root may import adapters."
 
 [tool.ruff.lint.per-file-ignores]
 # Composition roots are the sole permitted importers of src/adapters from outside adapters/.
-"src/config/container.py" = ["TID251"]
-"src/config/worker_container.py" = ["TID251"]
-"src/api_main.py" = ["TID251"]
-"src/worker_main.py" = ["TID251"]
-"src/prune_main.py" = ["TID251"]
+"sectra/config/container.py" = ["TID251"]
+"sectra/config/worker_container.py" = ["TID251"]
+"sectra/api_main.py" = ["TID251"]
+"sectra/worker_main.py" = ["TID251"]
+"sectra/prune_main.py" = ["TID251"]
+"sectra/mcp_main.py" = ["TID251"]
+"sectra/config/engine_container.py" = ["TID251"]
 "alembic/*.py" = ["TID251"]
 # Intra-adapter imports (repositories sharing engine/table/client setup) are fine.
-"src/adapters/**/*.py" = ["TID251"]
+"sectra/adapters/**/*.py" = ["TID251"]
 # Adapter tests exercise concrete adapters directly.
 "tests/**/*.py" = ["TID251"]
 

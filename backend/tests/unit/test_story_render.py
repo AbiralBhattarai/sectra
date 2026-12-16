@@ -6,22 +6,23 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.adapters.output.lipsync.rhubarb_adapter import parse_rhubarb
-from src.adapters.output.renderer.ass_builder import build_ass
-from src.adapters.output.renderer.character_frames import (
+from sectra.adapters.output.lipsync.rhubarb_adapter import parse_rhubarb
+from sectra.adapters.output.renderer.ass_builder import build_ass
+from sectra.adapters.output.renderer.character_frames import (
     CharacterLayers,
     bob_margin,
     frame_source,
     write_character_video,
 )
-from src.adapters.output.renderer.ffmpeg_command import build_command
-from src.domain.enums.emotion_enum import Emotion
-from src.domain.models.character import CharacterTrack, Mood, MouthCue
-from src.domain.models.edl import Edl
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Word
-from src.domain.services.render_planning import plan_render
-from src.domain.services.story_text import split_sentences
+from sectra.adapters.output.renderer.ffmpeg_command import build_command
+from sectra.domain.enums.emotion_enum import Emotion
+from sectra.domain.models.character import CharacterTrack, Mood, MouthCue
+from sectra.domain.models.edl import Edl
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Word
+from sectra.domain.services.edl_timing import output_to_source
+from sectra.domain.services.render_planning import plan_render
+from sectra.domain.services.story_text import split_sentences
 
 CHARACTERS = Path(__file__).resolve().parents[3] / "assets" / "characters"
 CUES = [
@@ -74,7 +75,9 @@ def test_frames_follow_the_mouth_and_mood():
     plan = plan_render(edl, 1080, 1920, CUES)
     box = plan.character
     layers = CharacterLayers(CHARACTERS / "guy", box.width, box.height)
-    count, frame = frame_source(plan, layers)
+    count, frame = frame_source(
+        box, plan.duration, lambda t: output_to_source(t, plan.ranges), layers
+    )
     assert count == 90  # 3 s at 30 fps
     size = box.width * (box.height + 2 * bob_margin(box.height)) * 4
     rest, talking, shocked = (np.frombuffer(frame(i), np.uint8) for i in (15, 36, 75))
@@ -92,7 +95,14 @@ async def test_character_video_is_written(tmp_path):
     edl.ranges = [TimeSpan(start=0, end=1)]
     plan = plan_render(edl, 1080, 1920, CUES)
     with ThreadPoolExecutor(2) as executor:
-        await write_character_video(plan, CHARACTERS, tmp_path / "c.mov", executor)
+        await write_character_video(
+            plan.character,
+            plan.duration,
+            lambda t: output_to_source(t, plan.ranges),
+            CHARACTERS,
+            tmp_path / "c.mov",
+            executor,
+        )
     assert (tmp_path / "c.mov").stat().st_size > 1000
 
 
@@ -116,7 +126,7 @@ async def test_kokoro_narrates_sentences_into_one_wav(tmp_path):
     import asyncio
     import wave
 
-    from src.adapters.output.tts.kokoro_onnx_adapter import KokoroOnnxAdapter
+    from sectra.adapters.output.tts.kokoro_onnx_adapter import KokoroOnnxAdapter
 
     progress = []
 
@@ -138,9 +148,9 @@ async def test_kokoro_narrates_sentences_into_one_wav(tmp_path):
 
 @pytest.mark.skipif(not CHARACTERS.is_dir(), reason="characters not generated")
 def test_every_registered_character_has_every_layer_on_one_canvas():
-    from src.domain.enums.emotion_enum import Emotion
-    from src.domain.models.character import MOUTH_SHAPES
-    from src.domain.models.story import CHARACTERS as REGISTERED
+    from sectra.domain.enums.emotion_enum import Emotion
+    from sectra.domain.models.character import MOUTH_SHAPES
+    from sectra.domain.models.story import CHARACTERS as REGISTERED
 
     for name in REGISTERED:
         folder = CHARACTERS / name

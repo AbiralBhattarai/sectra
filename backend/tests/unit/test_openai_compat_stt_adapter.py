@@ -6,9 +6,12 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from src.adapters.output.stt.openai_compat_stt_adapter import OpenAICompatSTTAdapter, to_transcript
-from src.domain.exceptions import TranscriptionException
-from src.domain.models.speech import TimeSpan
+from sectra.adapters.output.stt.openai_compat_stt_adapter import (
+    OpenAICompatSTTAdapter,
+    to_transcript,
+)
+from sectra.domain.exceptions import TranscriptionException
+from sectra.domain.models.speech import TimeSpan
 
 
 def write_wav(path, seconds):

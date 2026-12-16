@@ -16,3 +16,6 @@ whisper-server/.venv/
 
 # Machine-specific compose settings (e.g. a copy of docker-compose.gpu.yaml)
 docker-compose.override.yaml
+
+# Built wheels (uv build)
+backend/dist/

@@ -1,10 +1,10 @@
 import asyncio
 from uuid import uuid4
 
-from src.adapters.output.events.redis_pubsub_progress_adapter import RedisPubSubProgressAdapter
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.models.job import JobEvent
+from sectra.adapters.output.events.redis_pubsub_progress_adapter import RedisPubSubProgressAdapter
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.models.job import JobEvent
 
 
 async def test_subscriber_receives_published_events(redis):

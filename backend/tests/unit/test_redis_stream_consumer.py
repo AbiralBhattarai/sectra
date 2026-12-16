@@ -1,6 +1,6 @@
 import asyncio
 
-from src.adapters.input.worker.redis_stream_consumer import GROUP, RedisStreamConsumer
+from sectra.adapters.input.worker.redis_stream_consumer import GROUP, RedisStreamConsumer
 from tests.unit.helpers import wait_until
 
 STREAM = "jobs:test"
@@ -107,7 +107,7 @@ async def test_survives_a_read_timeout(redis, monkeypatch):
     """A timed-out XREADGROUP (Redis blip, busy loop) is retried, not fatal."""
     from redis.exceptions import TimeoutError as RedisTimeoutError
 
-    from src.adapters.input.worker import redis_stream_consumer
+    from sectra.adapters.input.worker import redis_stream_consumer
 
     monkeypatch.setattr(redis_stream_consumer, "_BACKOFF_START", 0.01)
     real = redis.xreadgroup

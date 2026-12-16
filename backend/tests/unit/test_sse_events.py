@@ -1,10 +1,10 @@
 import json
 from uuid import uuid4
 
-from src.adapters.input.rest.events import _sse
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.models.job import JobEvent
+from sectra.adapters.input.rest.events import _sse
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.models.job import JobEvent
 
 
 async def test_sse_frames_each_event():
