@@ -1,17 +1,17 @@
 from uuid import uuid4
 
-from src.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
-from src.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
+from sectra.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 
 
-async def test_add_get_save_round_trip(pg_sessionmaker):
-    repo = PostgresJobRepository(pg_sessionmaker)
+async def test_add_get_save_round_trip(db_sessionmaker):
+    repo = PostgresJobRepository(db_sessionmaker)
     video = Video(title="talk")
-    await PostgresVideoRepository(pg_sessionmaker).add(video)
+    await PostgresVideoRepository(db_sessionmaker).add(video)
     job = Job(type=JobType.INGEST, video_id=video.id, payload={"steps": 2})
 
     await repo.add(job)
@@ -23,5 +23,5 @@ async def test_add_get_save_round_trip(pg_sessionmaker):
     assert await repo.get(job.id) == job
 
 
-async def test_get_missing_returns_none(pg_sessionmaker):
-    assert await PostgresJobRepository(pg_sessionmaker).get(uuid4()) is None
+async def test_get_missing_returns_none(db_sessionmaker):
+    assert await PostgresJobRepository(db_sessionmaker).get(uuid4()) is None

@@ -1,9 +1,9 @@
 import pytest
 
-from src.domain.exceptions import AppValidationException
-from src.domain.models.edl import Captions, Edl, Overlay, Shot, Tracking, Zoom
-from src.domain.models.speech import TimeSpan
-from src.domain.services.edl_rules import edl_bounds, validate_edl
+from sectra.domain.exceptions import AppValidationException
+from sectra.domain.models.edl import Captions, Edl, Overlay, Shot, Tracking, Zoom
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.services.edl_rules import edl_bounds, validate_edl
 
 
 def edl(*ranges):

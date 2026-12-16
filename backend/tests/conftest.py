@@ -5,8 +5,8 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from src.adapters.output.persistence.db import create_sessionmaker
-from src.adapters.output.persistence.models import Base
+from sectra.adapters.output.persistence.db import create_engine, create_sessionmaker
+from sectra.adapters.output.persistence.models import Base
 
 # Throwaway databases on the compose services (`docker compose up -d postgres redis`).
 TEST_DATABASE_URL = os.getenv(
@@ -51,3 +51,38 @@ async def redis():
     yield client
     await client.flushdb()
     await client.aclose()
+
+
+async def _sqlite_engine(path):
+    engine = create_engine(f"sqlite+aiosqlite:///{path.as_posix()}")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    return engine
+
+
+@pytest.fixture
+async def sqlite_sessionmaker(tmp_path):
+    """A fresh SQLite file, as the headless engine uses."""
+    engine = await _sqlite_engine(tmp_path / "sectra.db")
+    yield create_sessionmaker(engine)
+    await engine.dispose()
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+async def db_sessionmaker(request, tmp_path):
+    """Repository tests run on both dialects; Postgres is skipped when it isn't up."""
+    if request.param == "sqlite":
+        engine = await _sqlite_engine(tmp_path / "sectra.db")
+        yield create_sessionmaker(engine)
+        await engine.dispose()
+        return
+    try:
+        await _ensure_database(TEST_DATABASE_URL)
+    except OSError:
+        pytest.skip("Postgres is not running (docker compose up -d postgres)")
+    engine = create_async_engine(TEST_DATABASE_URL)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    yield create_sessionmaker(engine)
+    await engine.dispose()

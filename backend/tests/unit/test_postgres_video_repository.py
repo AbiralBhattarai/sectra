@@ -1,15 +1,15 @@
 from datetime import UTC, datetime, timedelta
 
-from src.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
-from src.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_status_enum import VideoStatus
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
+from sectra.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_status_enum import VideoStatus
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 
 
-async def test_round_trip_and_newest_first(pg_sessionmaker):
-    repo = PostgresVideoRepository(pg_sessionmaker)
+async def test_round_trip_and_newest_first(db_sessionmaker):
+    repo = PostgresVideoRepository(db_sessionmaker)
     older = Video(title="old", created_at=datetime.now(UTC) - timedelta(minutes=1))
     newer = Video(title="new", source_url="https://a.example")
     await repo.add(older)
@@ -22,9 +22,9 @@ async def test_round_trip_and_newest_first(pg_sessionmaker):
     assert [v.id for v in await repo.list()] == [newer.id, older.id]
 
 
-async def test_delete_cascades_to_jobs(pg_sessionmaker):
-    videos = PostgresVideoRepository(pg_sessionmaker)
-    jobs = PostgresJobRepository(pg_sessionmaker)
+async def test_delete_cascades_to_jobs(db_sessionmaker):
+    videos = PostgresVideoRepository(db_sessionmaker)
+    jobs = PostgresJobRepository(db_sessionmaker)
     video = Video(title="talk")
     await videos.add(video)
     job = Job(type=JobType.INGEST, video_id=video.id)
@@ -36,9 +36,9 @@ async def test_delete_cascades_to_jobs(pg_sessionmaker):
     assert await jobs.get(job.id) is None
 
 
-async def test_latest_job_per_video(pg_sessionmaker):
-    videos = PostgresVideoRepository(pg_sessionmaker)
-    jobs = PostgresJobRepository(pg_sessionmaker)
+async def test_latest_job_per_video(db_sessionmaker):
+    videos = PostgresVideoRepository(db_sessionmaker)
+    jobs = PostgresJobRepository(db_sessionmaker)
     a, b = Video(title="a"), Video(title="b")
     await videos.add(a)
     await videos.add(b)

@@ -4,15 +4,15 @@ from pathlib import Path
 import httpx
 import pytest
 
-from src.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
-from src.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
-from src.api_main import create_app
-from src.config.settings import Settings
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_kind_enum import VideoKind
-from src.domain.models.job import Job
-from src.domain.models.story import StorySpec
-from src.domain.models.video import Video
+from sectra.adapters.output.persistence.postgres_job_repository import PostgresJobRepository
+from sectra.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
+from sectra.api_main import create_app
+from sectra.config.settings import Settings
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_kind_enum import VideoKind
+from sectra.domain.models.job import Job
+from sectra.domain.models.story import StorySpec
+from sectra.domain.models.video import Video
 from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 
 CHARACTERS = Path(__file__).resolve().parents[3] / "assets" / "characters"
@@ -55,9 +55,7 @@ async def test_bad_story_is_422(client):
 
 async def test_options_and_character_layers(client):
     options = (await client.get("/api/stories/options")).json()
-    assert {"id": "guy", "label": "Sam Stick", "voice": "am_michael"} in options[
-        "characters"
-    ]
+    assert {"id": "guy", "label": "Sam Stick", "voice": "am_michael"} in options["characters"]
     assert any(v["id"] == "af_heart" for v in options["voices"])
 
     layer = await client.get("/api/characters/guy/mouth/D.svg")

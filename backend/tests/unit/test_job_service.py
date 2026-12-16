@@ -2,13 +2,13 @@ from uuid import uuid4
 
 import pytest
 
-from src.application.services.job_service import JobService
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_status_enum import VideoStatus
-from src.domain.exceptions import AppValidationException, NotFoundException
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.application.services.job_service import JobService
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_status_enum import VideoStatus
+from sectra.domain.exceptions import AppValidationException, NotFoundException
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 from tests.unit.fakes import Fakes
 
 

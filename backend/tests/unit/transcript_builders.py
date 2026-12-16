@@ -1,6 +1,6 @@
 """Compact transcript builders for tests."""
 
-from src.domain.models.transcript import Segment, Transcript, Word
+from sectra.domain.models.transcript import Segment, Transcript, Word
 
 
 def seg(id: int, start: float, end: float, text: str = "") -> Segment:

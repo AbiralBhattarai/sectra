@@ -5,8 +5,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import context
-from src.adapters.output.persistence.models import Base
-from src.config.settings import get_settings
+from sectra.adapters.output.persistence.models import Base
+from sectra.config.settings import get_settings
 
 config = context.config
 if config.config_file_name is not None:

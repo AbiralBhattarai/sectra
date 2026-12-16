@@ -1,6 +1,6 @@
 import pytest
 
-from src.domain.services.virality import (
+from sectra.domain.services.virality import (
     RUBRIC_WEIGHTS,
     blend_with_ranking,
     high_energy_segments,

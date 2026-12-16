@@ -46,10 +46,11 @@ whisper:
 	cd whisper-server && uv run uvicorn app:app --host 127.0.0.1 --port 9000
 
 # Posts clips sent with the clip card's Post button right away (host, real Chrome). Log in
-# once per platform first: cd poster && uv run poster login <youtube|tiktok|instagram|x>
+# once per platform first: cd backend && uv run sectra-poster login <youtube|tiktok|instagram|x>
+# (profiles, logs, state and .env stay in poster/).
 poster:
-	cd poster && uv run poster serve
+	cd backend && uv run sectra-poster serve
 
 # Posts the automatic outbox (AUTO_EXPORT) on a schedule instead.
 poster-schedule:
-	cd poster && uv run poster run
+	cd backend && uv run sectra-poster run

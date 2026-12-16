@@ -1,7 +1,7 @@
 import pytest
 
-from src.domain.models.speech import TimeSpan
-from src.domain.services.vad_chunking import build_chunks
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.services.vad_chunking import build_chunks
 
 
 def s(start, end):

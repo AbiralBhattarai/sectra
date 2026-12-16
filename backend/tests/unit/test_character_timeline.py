@@ -1,11 +1,11 @@
-"""Mirrored by frontend/src/editor/character.test.ts — keep the cases identical."""
+"""Mirrored by frontend/src/studio/model/character.test.ts — keep the cases identical."""
 
 import pytest
 
-from src.domain.enums.aspect_ratio_enum import AspectRatio
-from src.domain.enums.emotion_enum import Emotion
-from src.domain.models.character import CharacterTrack, Mood, MouthCue
-from src.domain.services.character_timeline import (
+from sectra.domain.enums.aspect_ratio_enum import AspectRatio
+from sectra.domain.enums.emotion_enum import Emotion
+from sectra.domain.models.character import CharacterTrack, Mood, MouthCue
+from sectra.domain.services.character_timeline import (
     blink_starts,
     blinking,
     bob_at,

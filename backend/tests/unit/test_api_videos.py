@@ -3,8 +3,8 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from src.api_main import create_app
-from src.config.settings import Settings
+from sectra.api_main import create_app
+from sectra.config.settings import Settings
 from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 
 
@@ -26,7 +26,7 @@ async def test_add_url_then_list(client, redis):
     [listed] = (await client.get("/api/videos")).json()
     assert listed["id"] == video["id"]
     assert listed["status"] == "processing"
-    assert listed["current_job"]["type"] == "ingest"
+    assert listed["current_job"]["type"] == "probe"  # transcript-first: captions before footage
     assert len(await redis.xrange("jobs:ingest")) == 1
 
 

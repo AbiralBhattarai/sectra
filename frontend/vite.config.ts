@@ -9,6 +9,9 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // A Windows/macOS folder mounted into Docker sends no file events, so the dev server
+    // never noticed edits; VITE_POLL=1 (set in compose) makes it poll instead.
+    watch: process.env.VITE_POLL ? { usePolling: true, interval: 300 } : undefined,
     proxy: {
       "/api": { target: apiTarget, changeOrigin: true },
     },

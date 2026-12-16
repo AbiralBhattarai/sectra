@@ -2,13 +2,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.services.background_library_service import BackgroundLibraryService
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.exceptions import AppValidationException, NotFoundException
-from src.domain.models.media import MediaInfo
-from src.ports.output.downloader_port import DownloadResult
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.services.background_library_service import BackgroundLibraryService
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.exceptions import AppValidationException, NotFoundException
+from sectra.domain.models.media import MediaInfo
+from sectra.ports.output.downloader_port import DownloadResult
 from tests.unit.fakes import Fakes
 
 

@@ -5,17 +5,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.services.speech_detection_service import SpeechDetectionService
-from src.application.services.transcription_service import TranscriptionService
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.exceptions import TranscriptionException
-from src.domain.models.job import Job
-from src.domain.models.speech import SpeechMap, TimeSpan
-from src.domain.models.transcript import Segment, Transcript, Word
-from src.domain.models.video import Video
-from src.ports.output.vad_port import FrameProbabilities
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.services.speech_detection_service import SpeechDetectionService
+from sectra.application.services.transcription_service import TranscriptionService
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.exceptions import TranscriptionException
+from sectra.domain.models.job import Job
+from sectra.domain.models.speech import SpeechMap, TimeSpan
+from sectra.domain.models.transcript import Segment, Transcript, Word
+from sectra.domain.models.video import Video
+from sectra.ports.output.vad_port import FrameProbabilities
 from tests.unit.fakes import InMemoryVideoRepository
 
 

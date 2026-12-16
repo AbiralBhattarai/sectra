@@ -1,27 +1,28 @@
 import { useEffect, useState } from "react";
-import { findClipsAgain, listClips } from "../api/client";
-import type { Clip, Video } from "../api/types";
-import { useEditor } from "../editor/store";
+import { findClipsAgain, listClips, mediaUrl } from "../api/client";
+import type { Clip, Video, VideoKind } from "../api/types";
+import { Icon } from "../studio/icons";
+import { useStudio } from "../studio/store";
 import { formatDuration } from "./SourcesPanel";
 import { platformState, useClipPosting, type PostState } from "./useClipPosting";
 
 interface Props {
   video: Video | null;
+  /** Which library this pane belongs to, for wording when nothing is selected. */
+  kind?: VideoKind;
   selectedClipId: string | null;
   onSelect: (clip: Clip) => void;
 }
 
-export function ClipsPanel({ video, selectedClipId, onSelect }: Props) {
+export function ClipsPanel({ video, kind = "source", selectedClipId, onSelect }: Props) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [error, setError] = useState<string | null>(null);
   // "Find clips again" form: the prompt being edited, or null when closed.
   const [refind, setRefind] = useState<string | null>(null);
-  // The clip open in the editor changes length as it's edited; reflect saved edits here.
-  const saved = useEditor((s) => s.clip);
-  const saveState = useEditor((s) => s.saveState);
-  const shown = clips.map((c) =>
-    c.id === saved?.id ? { ...c, start: saved.start, end: saved.end, updated_at: saved.updated_at } : c,
-  );
+  // The clip open in the editor: posting it waits until its edits are saved.
+  const openId = useStudio((s) => s.project?.clip_id);
+  const saveState = useStudio((s) => s.save);
+  const shown = clips;
   const { states: posts, post } = useClipPosting(clips);
   // Post captions being typed, per clip; saved on the clip when it's posted.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -32,7 +33,7 @@ export function ClipsPanel({ video, selectedClipId, onSelect }: Props) {
     void post(clip, text);
   };
   const job = video?.current_job;
-  const story = video?.kind === "story";
+  const story = (video?.kind ?? kind) === "story";
   // Refetch when the selected video changes or its analysis finishes (again).
   const analysisKey = job?.type === "analyze" ? `${job.id}:${job.status}` : "";
 
@@ -110,7 +111,11 @@ export function ClipsPanel({ video, selectedClipId, onSelect }: Props) {
         </form>
       )}
       {error && <p className="error">{error}</p>}
-      {!video && <p className="placeholder">Select a video to see its clips.</p>}
+      {!video && (
+        <p className="placeholder">
+          {kind === "story" ? "Select a story to see its parts." : "Select a video to see its clips."}
+        </p>
+      )}
       {video && clips.length === 0 && !error && (
         <p className="placeholder">{emptyMessage(video)}</p>
       )}
@@ -122,9 +127,15 @@ export function ClipsPanel({ video, selectedClipId, onSelect }: Props) {
             onClick={() => onSelect(clip)}
             title={clip.reason}
           >
+            <div className="clip-thumb" style={{ backgroundImage: `url(${mediaUrl(clip.video_id, "thumbnail.jpg")})` }}>
+              <span className="clip-length">{Math.round(clip.end - clip.start)}s</span>
+              {!story && <span className={`score ${scoreClass(clip.score)}`}>{clip.score}</span>}
+              <span className="clip-open">
+                <Icon name="frame" size={16} /> Edit
+              </span>
+            </div>
             <div className="clip-row">
               <span className="clip-title">{clip.title}</span>
-              <span className={`score ${scoreClass(clip.score)}`}>{clip.score}</span>
             </div>
             <p className="clip-hook">{clip.hook}</p>
             <input
@@ -140,12 +151,12 @@ export function ClipsPanel({ video, selectedClipId, onSelect }: Props) {
             />
             <div className="clip-row">
               <span className="stage">
-                {formatDuration(clip.start)} · {Math.round(clip.end - clip.start)}s
+                at {formatDuration(clip.start)}
               </span>
               <PostButton
                 state={posts[clip.id]}
                 // An open clip with unsaved edits would post the previous version.
-                blocked={clip.id === saved?.id && saveState !== "saved"}
+                blocked={clip.id === openId && saveState !== "saved"}
                 onClick={() => postWith(clip)}
               />
             </div>
@@ -200,8 +211,8 @@ function PostButton({ state, blocked, onClick }: PostButtonProps) {
           : blocked
             ? "Saving edits…"
             : phase === "done" || phase === "failed"
-              ? "↻ Post again"
-              : "➤ Post";
+              ? "Post again"
+              : "Post";
   return (
     <button
       type="button"
@@ -213,6 +224,7 @@ function PostButton({ state, blocked, onClick }: PostButtonProps) {
         onClick();
       }}
     >
+      {!busy && !blocked && <Icon name={phase === "done" || phase === "failed" ? "refresh" : "send"} size={14} />}
       {label}
     </button>
   );
@@ -234,11 +246,11 @@ function PostDetails({ state }: { state: PostState }) {
             const url = status.posted[platform].url;
             return url ? (
               <a key={platform} className="chip posted" href={url} target="_blank" rel="noreferrer">
-                ✓ {name}
+                <Icon name="check" size={12} /> {name}
               </a>
             ) : (
               <span key={platform} className="chip posted">
-                ✓ {name}
+                <Icon name="check" size={12} /> {name}
               </span>
             );
           }
@@ -250,10 +262,10 @@ function PostDetails({ state }: { state: PostState }) {
                 : status.failures[platform]
                   ? `Retrying (${status.failures[platform].count} failed): ${status.failures[platform].error ?? ""}`
                   : "Waiting for the poster (is `make poster` running?)";
-          const mark = at === "failed" ? "✗" : at === "blocked" ? "🔒" : "…";
           return (
             <span key={platform} className={`chip ${at}`} title={title}>
-              {mark} {name}
+              {at === "failed" || at === "blocked" ? <Icon name="alert" size={12} /> : <span className="dot" />} {name}
+              {at === "blocked" && <small>login</small>}
             </span>
           );
         })}

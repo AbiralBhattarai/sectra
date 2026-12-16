@@ -1,4 +1,4 @@
-from src.domain.services.story_text import (
+from sectra.domain.services.story_text import (
     chunk_paragraphs,
     clean_for_speech,
     clean_title,

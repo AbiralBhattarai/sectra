@@ -1,6 +1,6 @@
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Segment, Word
-from src.domain.services.auto_zoom import (
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Segment, Word
+from sectra.domain.services.auto_zoom import (
     BEAT_SCALE,
     ENERGY_SCALE,
     HOOK_SCALE,

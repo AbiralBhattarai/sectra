@@ -1,4 +1,5 @@
 import { useState, type DragEvent, type FormEvent } from "react";
+import { Icon } from "../studio/icons";
 import { addVideoUrl, deleteVideo, mediaUrl, retryJob, uploadVideo } from "../api/client";
 import type { Job, Video } from "../api/types";
 
@@ -232,7 +233,7 @@ export function VideoCard({ video, selected, onSelect, onRetry, onDelete, stageN
           onDelete();
         }}
       >
-        ×
+        <Icon name="trash" size={16} />
       </button>
     </li>
   );

@@ -1,7 +1,7 @@
 import pytest
 
-from src.domain.models.media import MediaInfo
-from src.domain.services.media_rules import fit_short_side, plan_normalization
+from sectra.domain.models.media import MediaInfo
+from sectra.domain.services.media_rules import fit_short_side, plan_normalization
 
 
 @pytest.mark.parametrize(

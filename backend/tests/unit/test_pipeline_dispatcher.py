@@ -1,12 +1,12 @@
 import pytest
 
-from src.application.services.ping_service import PingService
-from src.application.services.pipeline_dispatcher import PipelineDispatcher
-from src.domain.enums.job_status_enum import JobStatus
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_status_enum import VideoStatus
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.application.services.ping_service import PingService
+from sectra.application.services.pipeline_dispatcher import PipelineDispatcher
+from sectra.domain.enums.job_status_enum import JobStatus
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_status_enum import VideoStatus
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 from tests.unit.fakes import Fakes
 
 
@@ -314,3 +314,28 @@ async def test_a_queued_job_of_a_deleted_video_never_starts(fakes):
 
     assert ran == []
     assert fakes.jobs.jobs[job.id].status is JobStatus.FAILED
+
+
+async def test_a_handler_can_choose_the_next_stage_or_stop(fakes):
+    from sectra.application.services.pipeline_dispatcher import STOP
+
+    video = Video(title="talk")
+    await fakes.videos.add(video)
+    probe = Job(type=JobType.PROBE, video_id=video.id)
+    await fakes.jobs.add(probe)
+
+    async def to_analyze(job, report):
+        return JobType.ANALYZE
+
+    await dispatcher(fakes, {JobType.PROBE: to_analyze}).run_job(probe.id)
+    [queued] = fakes.queue.enqueued
+    assert queued.type is JobType.ANALYZE
+
+    async def stop(job, report):
+        return STOP
+
+    vad = Job(type=JobType.VAD, video_id=video.id)
+    await fakes.jobs.add(vad)
+    await dispatcher(fakes, {JobType.VAD: stop}).run_job(vad.id)
+    assert len(fakes.queue.enqueued) == 1  # nothing new: TRANSCRIBE was skipped
+    assert fakes.videos.videos[video.id].status is VideoStatus.READY

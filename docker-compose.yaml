@@ -4,6 +4,8 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+asyncpg://sectra:sectra@postgres:5432/sectra
   REDIS_URL: redis://redis:6379/0
   DATA_DIR: /data
+  # Folders mounted from Windows/macOS send no file events; uvicorn --reload polls.
+  WATCHFILES_FORCE_POLLING: "true"
   DEFAULT_MUSIC_DIR: /opt/music
   CHARACTERS_DIR: /opt/characters
 
@@ -45,12 +47,12 @@ services:
     environment: *backend-env
     # The SSE stream never ends on its own; without a graceful-shutdown timeout, every
     # reload/stop waits forever for open browser tabs.
-    command: ["uvicorn", "src.api_main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
-              "--reload", "--reload-dir", "src", "--timeout-graceful-shutdown", "2"]
+    command: ["uvicorn", "sectra.api_main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+              "--reload", "--reload-dir", "sectra", "--timeout-graceful-shutdown", "2"]
     ports: ["8000:8000"]
     restart: unless-stopped
     volumes:
-      - ./backend/src:/app/src
+      - ./backend/sectra:/app/sectra
       - ${SECTRA_DATA_DIR:-./data}:/data
       # Built-in CC0 music library (`make music`).
       - ./assets/music:/opt/music:ro
@@ -73,7 +75,7 @@ services:
       RHUBARB_PATH: /opt/rhubarb/rhubarb
       FONTS_DIR: /opt/fonts
     volumes:
-      - ./backend/src:/app/src
+      - ./backend/sectra:/app/sectra
       - ${SECTRA_DATA_DIR:-./data}:/data
       # Whisper weights download here on first use and survive rebuilds.
       - hf-cache:/root/.cache/huggingface
@@ -93,6 +95,7 @@ services:
     ports: ["5173:5173"]
     environment:
       API_TARGET: http://api:8000
+      VITE_POLL: "1"
     volumes:
       - ./frontend:/app
       - /app/node_modules

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { addBackgroundUrl, backgroundUrl, deleteBackground, listBackgrounds, retryJob, uploadBackground } from "../api/client";
 import type { Background, BackgroundLibrary, JobEvent } from "../api/types";
 import { useJobEvents } from "../api/useJobEvents";
+import { Icon } from "../studio/icons";
 
 interface Props {
   /** Called with the finished clips whenever the library changes. */
@@ -98,7 +99,8 @@ export function BackgroundsSection({ onChange }: Props) {
   return (
     <div className="backgrounds">
       <button type="button" className="section-toggle" onClick={toggle} aria-expanded={open}>
-        {open ? "▾" : "▸"} Gameplay backgrounds · {library.ready.length}
+        <Icon name="chevron" size={14} style={{ transform: open ? undefined : "rotate(-90deg)" }} />
+        Gameplay backgrounds · {library.ready.length}
         {busy > 0 && ` (+${busy} adding)`}
       </button>
       {open && (
@@ -194,7 +196,7 @@ export function BackgroundsSection({ onChange }: Props) {
                     deleteBackground(b.ref).then(refresh, (e: Error) => setError(e.message));
                   }}
                 >
-                  ×
+                  <Icon name="close" size={14} />
                 </button>
               </li>
             ))}

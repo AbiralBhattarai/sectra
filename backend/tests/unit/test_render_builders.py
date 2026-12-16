@@ -1,15 +1,15 @@
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
-from src.adapters.output.renderer.ass_builder import ASS_SIZE_PER_EM, build_ass
-from src.adapters.output.renderer.ffmpeg_command import build_command
-from src.adapters.output.renderer.srt_builder import build_srt
-from src.domain.enums.caption_style_enum import CaptionStyle
-from src.domain.enums.overlay_style_enum import OverlayStyle
-from src.domain.models.edl import Captions, Edl, Music, Overlay
-from src.domain.models.render import CropMove, ZoomCue
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Word
-from src.domain.services.render_planning import plan_render
+from sectra.adapters.output.renderer.ass_builder import ASS_SIZE_PER_EM, build_ass
+from sectra.adapters.output.renderer.ffmpeg_command import build_command, filter_path
+from sectra.adapters.output.renderer.srt_builder import build_srt
+from sectra.domain.enums.caption_style_enum import CaptionStyle
+from sectra.domain.enums.overlay_style_enum import OverlayStyle
+from sectra.domain.models.edl import Captions, Edl, Music, Overlay
+from sectra.domain.models.render import CropMove, ZoomCue
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Word
+from sectra.domain.services.render_planning import plan_render
 
 
 def plan(style=CaptionStyle.BOLD_HIGHLIGHT, music=None, overlays=(), split_screen=False):
@@ -77,12 +77,13 @@ def test_command_seeks_each_range_and_ducks_music():
         Path("/v/out.mp4"),
     )
     joined = " ".join(args)
-    assert "-ss 10.000 -t 2.000 -i /v/source.mp4 -ss 20.000 -t 3.000 -i /v/source.mp4" in joined
-    assert "-stream_loop -1 -i /m/beat.mp3" in joined
+    source, beat = Path("/v/source.mp4"), Path("/m/beat.mp3")
+    assert f"-ss 10.000 -t 2.000 -i {source} -ss 20.000 -t 3.000 -i {source}" in joined
+    assert f"-stream_loop -1 -i {beat}" in joined
     graph = args[args.index("-filter_complex") + 1]
     assert "[0:v:0][0:a:0][1:v:0][1:a:0]concat=n=2:v=1:a=1[cut][voice]" in graph
     assert "crop=608:1080:656:0,scale=1080:1920" in graph
-    assert "subtitles=filename=/v/x.ass:fontsdir=/fonts" in graph
+    assert "subtitles=filename='/v/x.ass':fontsdir='/fonts'" in graph
     assert "[2:a:0]atrim=duration=5.000,volume=0.200[music]" in graph
     assert "sidechaincompress" in graph
     assert args[args.index("-map") + 3] == "[mix]"
@@ -101,7 +102,7 @@ def test_split_screen_crops_both_halves_and_stacks_them():
         "[cut]split=2[left][right];"
         "[left]crop=960:854:0:113,scale=1080:960:flags=lanczos[top];"
         "[right]crop=960:854:960:113,scale=1080:960:flags=lanczos[bottom];"
-        "[top][bottom]vstack=inputs=2,setsar=1,subtitles=filename=a:fontsdir=f[video]"
+        "[top][bottom]vstack=inputs=2,setsar=1,subtitles=filename='a':fontsdir='f'[video]"
     ) in graph
 
 
@@ -151,7 +152,7 @@ def test_no_zooms_no_extra_filters():
 
 
 def test_streamer_mode_overlays_the_facecam_under_the_captions():
-    from src.domain.models.edl import Facecam
+    from sectra.domain.models.edl import Facecam
 
     edl = Edl(
         ranges=[TimeSpan(start=10, end=12)],
@@ -165,3 +166,8 @@ def test_streamer_mode_overlays_the_facecam_under_the_captions():
     assert "[cut]split=2[main][cam]" in graph
     assert "[cam]crop=360:270:1548:810,scale=432:324:flags=lanczos,setsar=1[face]" in graph
     assert "[game][face]overlay=605:1553,setsar=1,subtitles=" in graph
+
+
+def test_filter_paths_survive_windows_drives_and_quotes():
+    assert filter_path(PureWindowsPath(r"C:\data\out.ass")) == r"'C\:/data/out.ass'"
+    assert filter_path(Path("/it's/a,b.ass")) == r"'/it\'\''s/a,b.ass'"

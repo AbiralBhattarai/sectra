@@ -2,9 +2,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.services.music_library_service import MusicLibraryService
-from src.domain.exceptions import AppValidationException, NotFoundException
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.services.music_library_service import MusicLibraryService
+from sectra.domain.exceptions import AppValidationException, NotFoundException
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ async def test_unknown_or_unsafe_names_are_not_found(library, file):
 
 
 async def test_built_in_tracks_are_listed_first_and_resolvable(tmp_path):
-    from src.adapters.output.storage.music_manifest import load_default_tracks
+    from sectra.adapters.output.storage.music_manifest import load_default_tracks
 
     defaults_dir = tmp_path / "defaults"
     defaults_dir.mkdir()

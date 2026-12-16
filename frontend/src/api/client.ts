@@ -1,21 +1,21 @@
-import type { ClipDetail, Edl, MusicTrack, Span, Tracking, Zoom } from "../editor/types";
-import type {
-  BackgroundLibrary,
-  Clip,
-  Export,
-  Job,
-  NewStory,
-  PostStatus,
-  StoryOptions,
-  Video,
-  VideoFile,
-} from "./types";
+import type { Span, Timeline, Tracking, Zoom } from "../studio/model/types";
+import type { BackgroundLibrary, Clip, MusicTrack, Export, FootageInfo, Job, MediaList, NewStory, PostStatus, Project, Segment, StoryOptions, Video, VideoFile, VideoKind } from "./types";
+
+/** A failed request; `status` tells e.g. a version conflict (409) from a bad edit (422). */
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(describeError(body) ?? `${response.status} ${response.statusText}`);
+    throw new HttpError(describeError(body) ?? `${response.status} ${response.statusText}`, response.status);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -31,24 +31,14 @@ export const listVideos = () => request<Video[]>("/api/videos");
 
 export const getVideo = (id: string) => request<Video>(`/api/videos/${id}`);
 
-export const addVideoUrl = (url: string, clipPrompt = "") =>
+export const addVideoUrl = (url: string, clipPrompt = "", kind: VideoKind = "source") =>
   request<Video>("/api/videos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url, clip_prompt: clipPrompt }),
+    body: JSON.stringify({ url, clip_prompt: clipPrompt, kind }),
   });
 
 export const listClips = (videoId: string) => request<Clip[]>(`/api/videos/${videoId}/clips`);
-
-export const getClip = (id: string) => request<ClipDetail>(`/api/clips/${id}`);
-
-/** Saves the edit; `caption` is left unchanged when omitted. */
-export const updateClip = (id: string, edl: Edl, caption?: string) =>
-  request<ClipDetail>(`/api/clips/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(caption === undefined ? { edl } : { edl, caption }),
-  });
 
 /** Generated zoom-ins for the clip cut to `ranges` (not saved). */
 export const autoZoom = (clipId: string, ranges: Span[]) =>
@@ -69,13 +59,30 @@ export const retryJob = (jobId: string) =>
 export const mediaUrl = (videoId: string, file: VideoFile) =>
   `/api/videos/${videoId}/media/${file}`;
 
+export const segmentUrl = (videoId: string, segmentId: string) =>
+  `/api/videos/${videoId}/segments/${segmentId}`;
+
+export const getFootage = (videoId: string, start: number, end: number) =>
+  request<FootageInfo>(
+    `/api/videos/${videoId}/footage?start=${start.toFixed(3)}&end=${end.toFixed(3)}`,
+  );
+
+/** Queue a download of another stretch of a transcript-first video. */
+export const fetchFootage = (videoId: string, start: number, end: number) =>
+  request<Job>(`/api/videos/${videoId}/segments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ start, end }),
+  });
+
 /** Streams the file as the raw request body. XHR because fetch can't report upload progress. */
 export function uploadVideo(
   file: File,
   onProgress: (fraction: number) => void,
   clipPrompt = "",
+  kind: VideoKind = "source",
 ): Promise<Video> {
-  const query = new URLSearchParams({ filename: file.name, clip_prompt: clipPrompt });
+  const query = new URLSearchParams({ filename: file.name, clip_prompt: clipPrompt, kind });
   return uploadRaw<Video>(`/api/videos/upload?${query}`, file, onProgress);
 }
 
@@ -170,3 +177,103 @@ export const backgroundUrl = (ref: string) => `/api/backgrounds/${ref}`;
 
 export const deleteBackground = (ref: string) =>
   request<void>(`/api/backgrounds/${ref}`, { method: "DELETE" });
+
+// --- projects (the Studio) ------------------------------------------------------------
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const getProject = (clipId: string) => request<Project>(`/api/clips/${clipId}/project`);
+
+/** Rejects with an HttpError of status 409 when the project changed since `version`. */
+export const saveProject = (clipId: string, timeline: Timeline, version: number) =>
+  request<Project>(`/api/clips/${clipId}/project`, { ...json({ timeline, version }), method: "PUT" });
+
+export const undoProject = (clipId: string) => request<Project>(`/api/clips/${clipId}/project/undo`, { method: "POST" });
+export const redoProject = (clipId: string) => request<Project>(`/api/clips/${clipId}/project/redo`, { method: "POST" });
+
+export const createClip = (videoId: string, start: number, end: number, title = "") =>
+  request<{ id: string }>(`/api/videos/${videoId}/clips`, json({ start, end, title }));
+
+export const requestFrame = (clipId: string, at: number) =>
+  request<Job>(`/api/clips/${clipId}/frames?at=${at.toFixed(3)}`, { method: "POST" });
+export const frameUrl = (jobId: string) => `/api/frames/${jobId}`;
+
+export const listTemplates = () => request<string[]>("/api/templates");
+export const saveTemplate = (clipId: string, name: string) =>
+  request<{ name: string }>("/api/templates", json({ clip_id: clipId, name }));
+export const applyTemplate = (clipId: string, name: string) =>
+  request<Project>(`/api/clips/${clipId}/project/template`, json({ name }));
+export const deleteTemplate = (name: string) =>
+  request<void>(`/api/templates/${encodeURIComponent(name)}`, { method: "DELETE" });
+
+export const listSegments = (videoId: string) => request<Segment[]>(`/api/videos/${videoId}/segments`);
+
+// --- imported media + beats ---------------------------------------------------------------
+
+export const listMedia = () => request<MediaList>("/api/media");
+export const mediaFileUrl = (id: string) => `/api/media/${id}/file`;
+export const mediaThumbUrl = (id: string) => `/api/media/${id}/thumbnail`;
+/** Captions for an imported video or audio file (a TRANSCRIBE_MEDIA job). */
+export const transcribeMedia = (id: string) => request<Job>(`/api/media/${id}/transcribe`, { method: "POST" });
+/** Words spoken in an imported file (asset time); HttpError 404 until transcribed. */
+export const getMediaTranscript = (id: string) =>
+  request<{ language: string | null; segments: { words: { text: string; start: number; end: number }[] }[] }>(`/api/media/${id}/transcript`);
+export const deleteMedia = (id: string) => request<void>(`/api/media/${id}`, { method: "DELETE" });
+
+/** Streams the file as the raw request body (video, image or audio); returns the import job. */
+export function uploadMedia(file: File | Blob, filename: string, onProgress?: (fraction: number) => void) {
+  return new Promise<Job>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/media/upload?filename=${encodeURIComponent(filename)}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText) as Job);
+      else {
+        const body = (() => {
+          try {
+            return JSON.parse(xhr.responseText);
+          } catch {
+            return null;
+          }
+        })();
+        reject(new HttpError(describeError(body) ?? `Upload failed (${xhr.status})`, xhr.status));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Upload failed: the server didn't answer"));
+    xhr.send(file);
+  });
+}
+
+export const getBeats = (source: string) =>
+  request<{ source: string; beats: number[] | null }>(`/api/beats?source=${encodeURIComponent(source)}`);
+export const detectBeats = (source: string) => request<Job>("/api/beats", json({ source }));
+
+export const getJob = (id: string) => request<Job>(`/api/jobs/${id}`);
+
+/** Polls a job until it finishes; rejects with its error when it fails. */
+export async function waitForJob(id: string, onProgress?: (fraction: number) => void, timeoutMs = 600_000): Promise<Job> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const job = await getJob(id);
+    if (job.status === "succeeded") return job;
+    if (job.status === "failed") throw new Error(job.error ?? `${job.type} failed`);
+    onProgress?.(job.progress);
+    if (Date.now() > deadline) throw new Error("The worker hasn't finished this yet; try again later");
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/** Title, social caption and/or Post caption of a clip; fields left out are unchanged. */
+export const updateClipDetails = (id: string, details: { title?: string; caption?: string; post_caption?: string }) =>
+  request<Clip>(`/api/clips/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+
+export const getClipSummary = (videoId: string, clipId: string) =>
+  listClips(videoId).then((clips) => clips.find((c) => c.id === clipId) ?? null);

@@ -3,12 +3,12 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from src.adapters.output.persistence.postgres_clip_repository import PostgresClipRepository
-from src.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
-from src.api_main import create_app
-from src.config.settings import Settings
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.models.video import Video
+from sectra.adapters.output.persistence.postgres_clip_repository import PostgresClipRepository
+from sectra.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
+from sectra.api_main import create_app
+from sectra.config.settings import Settings
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.models.video import Video
 from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 from tests.unit.test_postgres_clip_repository import make_clip
 from tests.unit.transcript_builders import evenly, transcript

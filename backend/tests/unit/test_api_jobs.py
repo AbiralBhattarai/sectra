@@ -3,8 +3,8 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from src.api_main import create_app
-from src.config.settings import Settings
+from sectra.api_main import create_app
+from sectra.config.settings import Settings
 from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 
 

@@ -1,5 +1,5 @@
-from src.domain.models.clip import ClipCandidate
-from src.domain.services.clip_candidates import select_clips
+from sectra.domain.models.clip import ClipCandidate
+from sectra.domain.services.clip_candidates import select_clips
 from tests.unit.transcript_builders import evenly
 
 

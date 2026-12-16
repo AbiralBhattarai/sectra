@@ -7,17 +7,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from src.adapters.output.media.ffmpeg_media_adapter import FfmpegMediaAdapter
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.services.media_preparation_service import (
+from sectra.adapters.output.media.ffmpeg_media_adapter import FfmpegMediaAdapter
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.services.media_preparation_service import (
     PEAKS_PER_SECOND,
     MediaPreparationService,
 )
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.exceptions import MediaProcessingException
-from src.domain.models.job import Job
-from src.domain.models.video import Video
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.exceptions import MediaProcessingException
+from sectra.domain.models.job import Job
+from sectra.domain.models.video import Video
 from tests.unit.fakes import InMemoryVideoRepository
 from tests.unit.media_samples import make_video
 

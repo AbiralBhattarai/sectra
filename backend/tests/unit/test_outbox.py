@@ -4,12 +4,12 @@ from uuid import uuid4
 
 import pytest
 
-from src.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
-from src.application.services.clip_export_service import ClipExportService
-from src.domain.enums.job_type_enum import JobType
-from src.domain.enums.video_file_enum import VideoFile
-from src.domain.models.video import Video
-from src.domain.services.outbox_naming import (
+from sectra.adapters.output.storage.local_fs_storage_adapter import LocalFsStorageAdapter
+from sectra.application.services.clip_export_service import ClipExportService
+from sectra.domain.enums.job_type_enum import JobType
+from sectra.domain.enums.video_file_enum import VideoFile
+from sectra.domain.models.video import Video
+from sectra.domain.services.outbox_naming import (
     MAX_STEM,
     folder_name,
     outbox_stem,
@@ -122,7 +122,7 @@ async def test_plain_export_leaves_the_outbox_alone(storage, tmp_path):
 
 
 async def test_post_button_marks_the_sidecar_and_reports_the_poster_progress(storage, tmp_path):
-    from src.domain.enums.job_status_enum import JobStatus
+    from sectra.domain.enums.job_status_enum import JobStatus
 
     fakes = Fakes()
     video = Video(title="Show", duration=200, width=1920, height=1080)

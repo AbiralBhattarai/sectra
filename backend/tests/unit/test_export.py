@@ -10,17 +10,17 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from src.adapters.output.persistence.postgres_clip_repository import PostgresClipRepository
-from src.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
-from src.adapters.output.renderer.ffmpeg_renderer_adapter import FfmpegRendererAdapter
-from src.api_main import create_app
-from src.config.settings import Settings
-from src.domain.enums.caption_style_enum import CaptionStyle
-from src.domain.models.edl import Captions, Edl, Music, Overlay
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Word
-from src.domain.models.video import Video
-from src.domain.services.render_planning import plan_render
+from sectra.adapters.output.persistence.postgres_clip_repository import PostgresClipRepository
+from sectra.adapters.output.persistence.postgres_video_repository import PostgresVideoRepository
+from sectra.adapters.output.renderer.ffmpeg_renderer_adapter import FfmpegRendererAdapter
+from sectra.api_main import create_app
+from sectra.config.settings import Settings
+from sectra.domain.enums.caption_style_enum import CaptionStyle
+from sectra.domain.models.edl import Captions, Edl, Music, Overlay
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Word
+from sectra.domain.models.video import Video
+from sectra.domain.services.render_planning import plan_render
 from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 from tests.unit.media_samples import make_video
 from tests.unit.test_postgres_clip_repository import make_clip

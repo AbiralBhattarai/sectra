@@ -1,6 +1,6 @@
-from src.domain.models.speech import TimeSpan
-from src.domain.models.transcript import Segment, Transcript, Word
-from src.domain.services.transcript_merging import merge_chunk_transcripts
+from sectra.domain.models.speech import TimeSpan
+from sectra.domain.models.transcript import Segment, Transcript, Word
+from sectra.domain.services.transcript_merging import merge_chunk_transcripts
 
 
 def transcript(language, *segments):

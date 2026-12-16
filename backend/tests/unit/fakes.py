@@ -3,9 +3,9 @@
 from collections.abc import AsyncIterator
 from uuid import UUID
 
-from src.application.services.job_scheduler import JobScheduler
-from src.domain.models.job import Job, JobEvent
-from src.domain.models.video import Video
+from sectra.application.services.job_scheduler import JobScheduler
+from sectra.domain.models.job import Job, JobEvent
+from sectra.domain.models.video import Video
 
 
 class InMemoryJobRepository:
@@ -37,6 +37,10 @@ class InMemoryJobRepository:
     async def list_for_clip(self, clip_id: UUID, job_type) -> list[Job]:
         jobs = [j for j in self.jobs.values() if j.clip_id == clip_id and j.type == job_type]
         return sorted(jobs, key=lambda j: j.created_at, reverse=True)
+
+    async def list_unfinished(self) -> list[Job]:
+        jobs = [j for j in self.jobs.values() if not j.status.is_terminal]
+        return sorted(jobs, key=lambda j: j.created_at)
 
 
 class InMemoryVideoRepository:

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from src.config.settings import Settings
+from sectra.config.settings import Settings
 
 
 def test_openai_compat_stt_requires_a_base_url():

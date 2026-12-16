@@ -1,6 +1,6 @@
 import pytest
 
-from src.domain.services.speech_detection import speech_segments
+from sectra.domain.services.speech_detection import speech_segments
 
 FRAME = 0.1
 
