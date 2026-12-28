@@ -1,9 +1,10 @@
 # Sectra
 
 Sectra turns long videos into short, captioned clips, and runs on your own machine.
-Paste a YouTube URL or drop in a file. Sectra finds the speech, transcribes it,
-asks an LLM for the best standalone moments, and lets you polish each clip in a
-browser editor. It exports vertical (or square or landscape) MP4s with captions
+Paste a YouTube URL or drop in a file. Sectra reads the video's own captions, or
+transcribes the speech when there are none, asks an LLM for the best standalone moments,
+and lets you polish each clip in a browser editor. For a link, it downloads only the
+parts it picked. It exports vertical (or square or landscape) MP4s with captions
 burned in.
 
 A second tab, **Narrator**, goes the other way: paste a written story and Sectra narrates
@@ -16,9 +17,13 @@ any OpenAI-compatible transcription API.
 
 ## Features
 
-- **Ingest:** YouTube (or anything yt-dlp supports) or a local upload. Every source
-  is stored with its short side capped at 1080 px.
-- **Speech detection:** Silero VAD (ONNX) finds speech, so only speech is transcribed.
+- **Ingest:** YouTube (or anything yt-dlp supports) or a local upload. For a link, only
+  the parts around the chosen clips are downloaded; an upload is kept whole. Video is
+  stored with its short side capped at 1080 px.
+- **Captions first:** a link's own captions are used as the transcript when it has them,
+  so there is nothing to transcribe.
+- **Speech detection:** for uploads and links without captions, Silero VAD (ONNX) finds
+  speech, so only speech is transcribed.
 - **Transcription:** word-level timestamps from local faster-whisper or a cloud API.
 - **Highlight finding:** the LLM reads the transcript in overlapping windows and
   proposes clips. Sectra snaps them to sentence boundaries, keeps them 15–60 s,
@@ -63,16 +68,30 @@ any OpenAI-compatible transcription API.
 ## How it works
 
 ```
-URL / upload ─▶ ingest ─▶ normalize ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ clips
-               (yt-dlp)   (≤1080p)    (proxy,     (Silero)  (Whisper)    (LLM)
-                                       audio,
-                                       waveform)
+link with captions ─▶ read captions ─▶ analyze ─▶ fetch the clips' parts ─▶ clips
+                      (yt-dlp)          (LLM)       (yt-dlp, ≤1080p)
+
+link without ─▶ audio only ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ fetch the clips' parts ─▶ clips
+                (yt-dlp)     (Silero)  (Whisper)     (LLM)      (yt-dlp, ≤1080p)
+
+upload ─▶ normalize ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ clips
+          (≤1080p)     (proxy,   (Silero)  (Whisper)     (LLM)
+                        audio,
+                        waveform)
+
 clip ─▶ editor (timeline project, autosaved) ─▶ export (ffmpeg + libass) ─▶ MP4 + SRT
 
 story text ─▶ narrate ─▶ compose ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ split into parts
              (Kokoro,    (black or
               Rhubarb)    gameplay)
 ```
+
+For a link, Sectra finds the clips before it downloads any video. It reads the captions the
+video already has, or downloads just the audio and transcribes it when there are none. Then
+it downloads only the parts it picked, with 20 seconds spare on each side
+(`SEGMENT_PAD_SECONDS`) so a clip can still be trimmed longer. With a link's own captions
+there is no audio to measure, so loud lines aren't flagged. Set `TRANSCRIPT_FIRST=false` to
+download the whole video first instead.
 
 A story builds its own `source.mp4` and then joins the same pipeline, so its parts use
 the same editor, export, outbox and poster as clips.
@@ -276,10 +295,11 @@ STT_CONCURRENCY=1
 
 ## How clips are picked
 
-The LLM reads the transcript in overlapping windows. Lines where the audio is among the
-loudest 20% of the video are flagged, because shouting, celebrating and reactions are
-often the best moments. For each clip it proposes, the LLM rates five qualities from
-0 to 10, and Sectra computes the score from them with fixed weights:
+The LLM reads the transcript in overlapping windows. When Sectra has the audio (uploads
+and links without captions), lines among the loudest 20% of the video are flagged, because
+shouting, celebrating and reactions are often the best moments. For each clip it
+proposes, the LLM rates five qualities from 0 to 10, and Sectra computes the score from
+them with fixed weights:
 
 | Quality      | Weight | Question                                   |
 | ------------ | ------ | ------------------------------------------ |
@@ -473,6 +493,8 @@ combination is invalid.
 | `STT_LANGUAGE`                                    | auto                                   | ISO language code                                                |
 | `CLIP_MIN_SECONDS` / `CLIP_MAX_SECONDS`           | `15` / `60`                            | Clip length bounds                                               |
 | `CLIP_MAX_COUNT`                                  | `10`                                   | Clips kept per video                                             |
+| `TRANSCRIPT_FIRST`                                | `true`                                 | Links: find clips first, then fetch their parts; `false`: whole video |
+| `SEGMENT_PAD_SECONDS`                             | `20`                                   | Extra seconds fetched on each side of a clip (0 to 300)          |
 | `DOWNLOAD_CONCURRENCY`                            | `2`                                    | Parallel yt-dlp downloads                                        |
 | `FFMPEG_CONCURRENCY`                              | `2`                                    | Parallel ffmpeg processes (preparation + export)                 |
 | `VAD_CONCURRENCY`                                 | `2`                                    | Files scored by Silero at once                                   |
@@ -576,8 +598,10 @@ frontend/src/
 Everything lives in `./data` (bind-mounted) and in Docker volumes:
 
 ```
-data/videos/<id>/   source.mp4 (also what the editor plays), audio.wav, peaks.json, thumbnail.jpg,
-                    speech.json, transcript.json, exports/<export-id>.{mp4,srt}
+data/videos/<id>/   thumbnail.jpg, speech.json, transcript.json, exports/<export-id>.{mp4,srt}
+                    uploads also: source.mp4 (what the editor plays), audio.wav, peaks.json
+                    links also: segments/<id>.{mp4,wav}, only the parts around the clips
+                    (plus audio.wav and peaks.json when the link has no captions)
                     stories also: narration.wav, lipsync.json
 data/music/         uploaded background tracks
 data/backgrounds/   gameplay library for stories, <category>/<id>-<name>.mp4
