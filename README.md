@@ -63,16 +63,30 @@ any OpenAI-compatible transcription API.
 ## How it works
 
 ```
-URL / upload ─▶ ingest ─▶ normalize ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ clips
-               (yt-dlp)   (≤1080p)    (proxy,     (Silero)  (Whisper)    (LLM)
-                                       audio,
-                                       waveform)
+link with captions ─▶ read captions ─▶ analyze ─▶ fetch the clips' parts ─▶ clips
+                      (yt-dlp)          (LLM)       (yt-dlp, ≤1080p)
+
+link without ─▶ audio only ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ fetch the clips' parts ─▶ clips
+                (yt-dlp)     (Silero)  (Whisper)     (LLM)      (yt-dlp, ≤1080p)
+
+upload ─▶ normalize ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ analyze ─▶ clips
+          (≤1080p)     (proxy,   (Silero)  (Whisper)     (LLM)
+                        audio,
+                        waveform)
+
 clip ─▶ editor (timeline project, autosaved) ─▶ export (ffmpeg + libass) ─▶ MP4 + SRT
 
 story text ─▶ narrate ─▶ compose ─▶ prepare ─▶ VAD ─▶ transcribe ─▶ split into parts
              (Kokoro,    (black or
               Rhubarb)    gameplay)
 ```
+
+For a link, Sectra finds the clips before it downloads any video. It reads the captions the
+video already has, or downloads just the audio and transcribes it when there are none. Then
+it downloads only the parts it picked, with 20 seconds spare on each side
+(`SEGMENT_PAD_SECONDS`) so a clip can still be trimmed longer. With a link's own captions
+there is no audio to measure, so loud lines aren't flagged. Set `TRANSCRIPT_FIRST=false` to
+download the whole video first instead.
 
 A story builds its own `source.mp4` and then joins the same pipeline, so its parts use
 the same editor, export, outbox and poster as clips.
