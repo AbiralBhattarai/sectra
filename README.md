@@ -297,8 +297,9 @@ STT_CONCURRENCY=1
 
 The LLM reads the transcript in overlapping windows. When Sectra has the audio (uploads
 and links without captions), lines among the loudest 20% of the video are flagged, because
-shouting, celebrating and reactions are often the best moments. For each clip it proposes, the LLM rates five qualities from
-0 to 10, and Sectra computes the score from them with fixed weights:
+shouting, celebrating and reactions are often the best moments. For each clip it
+proposes, the LLM rates five qualities from 0 to 10, and Sectra computes the score from
+them with fixed weights:
 
 | Quality      | Weight | Question                                   |
 | ------------ | ------ | ------------------------------------------ |
@@ -597,8 +598,10 @@ frontend/src/
 Everything lives in `./data` (bind-mounted) and in Docker volumes:
 
 ```
-data/videos/<id>/   source.mp4 (also what the editor plays), audio.wav, peaks.json, thumbnail.jpg,
-                    speech.json, transcript.json, exports/<export-id>.{mp4,srt}
+data/videos/<id>/   thumbnail.jpg, speech.json, transcript.json, exports/<export-id>.{mp4,srt}
+                    uploads also: source.mp4 (what the editor plays), audio.wav, peaks.json
+                    links also: segments/<id>.{mp4,wav}, only the parts around the clips
+                    (plus audio.wav and peaks.json when the link has no captions)
                     stories also: narration.wav, lipsync.json
 data/music/         uploaded background tracks
 data/backgrounds/   gameplay library for stories, <category>/<id>-<name>.mp4
