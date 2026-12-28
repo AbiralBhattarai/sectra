@@ -1,9 +1,10 @@
 # Sectra
 
 Sectra turns long videos into short, captioned clips, and runs on your own machine.
-Paste a YouTube URL or drop in a file. Sectra finds the speech, transcribes it,
-asks an LLM for the best standalone moments, and lets you polish each clip in a
-browser editor. It exports vertical (or square or landscape) MP4s with captions
+Paste a YouTube URL or drop in a file. Sectra reads the video's own captions, or
+transcribes the speech when there are none, asks an LLM for the best standalone moments,
+and lets you polish each clip in a browser editor. For a link, it downloads only the
+parts it picked. It exports vertical (or square or landscape) MP4s with captions
 burned in.
 
 A second tab, **Narrator**, goes the other way: paste a written story and Sectra narrates
@@ -16,9 +17,13 @@ any OpenAI-compatible transcription API.
 
 ## Features
 
-- **Ingest:** YouTube (or anything yt-dlp supports) or a local upload. Every source
-  is stored with its short side capped at 1080 px.
-- **Speech detection:** Silero VAD (ONNX) finds speech, so only speech is transcribed.
+- **Ingest:** YouTube (or anything yt-dlp supports) or a local upload. For a link, only
+  the parts around the chosen clips are downloaded; an upload is kept whole. Video is
+  stored with its short side capped at 1080 px.
+- **Captions first:** a link's own captions are used as the transcript when it has them,
+  so there is nothing to transcribe.
+- **Speech detection:** for uploads and links without captions, Silero VAD (ONNX) finds
+  speech, so only speech is transcribed.
 - **Transcription:** word-level timestamps from local faster-whisper or a cloud API.
 - **Highlight finding:** the LLM reads the transcript in overlapping windows and
   proposes clips. Sectra snaps them to sentence boundaries, keeps them 15–60 s,
@@ -290,9 +295,9 @@ STT_CONCURRENCY=1
 
 ## How clips are picked
 
-The LLM reads the transcript in overlapping windows. Lines where the audio is among the
-loudest 20% of the video are flagged, because shouting, celebrating and reactions are
-often the best moments. For each clip it proposes, the LLM rates five qualities from
+The LLM reads the transcript in overlapping windows. When Sectra has the audio (uploads
+and links without captions), lines among the loudest 20% of the video are flagged, because
+shouting, celebrating and reactions are often the best moments. For each clip it proposes, the LLM rates five qualities from
 0 to 10, and Sectra computes the score from them with fixed weights:
 
 | Quality      | Weight | Question                                   |
@@ -487,6 +492,8 @@ combination is invalid.
 | `STT_LANGUAGE`                                    | auto                                   | ISO language code                                                |
 | `CLIP_MIN_SECONDS` / `CLIP_MAX_SECONDS`           | `15` / `60`                            | Clip length bounds                                               |
 | `CLIP_MAX_COUNT`                                  | `10`                                   | Clips kept per video                                             |
+| `TRANSCRIPT_FIRST`                                | `true`                                 | Links: find clips first, then fetch their parts; `false`: whole video |
+| `SEGMENT_PAD_SECONDS`                             | `20`                                   | Extra seconds fetched on each side of a clip (0 to 300)          |
 | `DOWNLOAD_CONCURRENCY`                            | `2`                                    | Parallel yt-dlp downloads                                        |
 | `FFMPEG_CONCURRENCY`                              | `2`                                    | Parallel ffmpeg processes (preparation + export)                 |
 | `VAD_CONCURRENCY`                                 | `2`                                    | Files scored by Silero at once                                   |
